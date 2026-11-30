@@ -9,7 +9,7 @@ and routes both flows to a software authenticator backed by `liboqs` wasm.
 
 ## Scope
 
-1. Target RP: `https://demo.yubico.com/*`
+1. Target RP: `https://demo.yubico.com/*`, plus the local RP `http://localhost:3000/*` (development and demo only, Day 8 / D5; remove it from `public/manifest.json` and `src/background/trusted-origins.ts` before any release)
 2. Algorithms: `ML-DSA-44/65/87` (`COSE -48/-49/-50`)
 3. Attestation format: `none`
 4. Runtime mode: wasm-only (no mock signer path)
@@ -130,7 +130,7 @@ Flow summary:
 
 ## Security Notes (current milestone)
 
-1. Hook is allowlisted to `demo.yubico.com`.
+1. Hook is allowlisted to `https://demo.yubico.com` and `http://localhost:3000` (exact origins, `TRUSTED_ORIGINS`). The background uses the origin Chrome reports for the sender, never the origin the page puts in the payload (WebAuthn §5.8.1).
 2. CSP includes `'wasm-unsafe-eval'` for wasm instantiation in extension pages.
 3. UV supports:
    1. `soft-auto` (no-op trial gate)

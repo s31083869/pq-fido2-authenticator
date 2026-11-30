@@ -5,32 +5,35 @@ MV3 service worker runtime and authenticator core.
 ## File Map
 
 1. `index.ts`
-   1. background message entrypoint
-   2. sender origin allowlist check
-   3. error normalization
-2. `authenticator.ts`
+   1. background message entrypoint (wires Chrome messages to `bridge-handler.ts`)
+2. `bridge-handler.ts`
+   1. sender check, then replaces the page-supplied `payload.origin` with the sender origin (WebAuthn §5.8.1)
+   2. error normalization
+3. `trusted-origins.ts`
+   1. `TRUSTED_ORIGINS` allowlist (`https://demo.yubico.com`, `http://localhost:3000`), exact origin match; must match `public/manifest.json`
+4. `authenticator.ts`
    1. create/get core logic
    2. COSE key construction
    3. authenticatorData/clientDataJSON assembly
    4. signCount update and persistence
-3. `liboqs-wasm-bridge.ts`
+5. `liboqs-wasm-bridge.ts`
    1. wasm loading
    2. WASI import shim
    3. raw memory bridge to exported C functions
-4. `liboqs-wasm-signer.ts`
+6. `liboqs-wasm-signer.ts`
    1. signer adapter backed by wasm bridge
-5. `pq-signer.ts`
+7. `pq-signer.ts`
    1. signer interface + algorithm byte-size constants
-6. `native-uv.ts`
+8. `native-uv.ts`
    1. Native Messaging bridge to macOS Touch ID host
    2. per-request UV prompt result handling
    3. native host health check (`uv-status`) for options UI
-7. `store.ts`
+9. `store.ts`
    1. settings/credential persistence
    2. legacy migration
-8. `*.test.ts`
+10. `*.test.ts`
    1. deterministic unit tests for storage and authenticator behavior
-9. `test-utils.ts`
+11. `test-utils.ts`
    1. deterministic fake data helpers
    2. `chrome.storage.local` test double
 

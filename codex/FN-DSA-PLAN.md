@@ -129,7 +129,7 @@
 **完成標準**：`pq_bridge.wasm` 可產生 Falcon 金鑰與簽章。結果：達成；Extension 測試由 30 個增為 48 個，Python 由 103 個增為 108 個，另有 KAT 2 個。
 
 ### Day 8｜11/23：Extension 開放 localhost + WASM KAT
-- [ ] manifest 與 `isTrustedSender()` 開放 `http://localhost:3000`（僅開發用）（1h）
+- [x] manifest 與 `isTrustedSender()` 開放 `http://localhost:3000`（僅開發用）（1h）（11/30 完成；同時改用 sender origin，`day-08.md`）
 - [x] WASM 版 Falcon 跑官方 KAT 比對（2h）（11/25 依使用者指示提前到 Day 7 完成：Falcon-512／1024 各 100 筆與官方逐 byte 一致，`tests/kat/`）
 
 **完成標準**：WASM 版 Falcon 與官方 KAT 一致。
