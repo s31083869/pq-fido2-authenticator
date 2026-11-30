@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-11-30（計畫原訂 11/23，已順延） |
 | 分支 | `day-08`（從 `origin/main` 07b32a4 開出） |
-| 狀態 | 開工：已對齊，測試案例已核准，開始實作 |
+| 狀態 | 完工：T1–T5、破壞檢查、獨立審查都已完成，待 PR 的 CI 結果 |
 
 ---
 
@@ -130,3 +130,71 @@ background（service worker）
 - 使用者表示了解，指示開工（11/30）。問題 1 沒有重答，補充說明後使用者表示了解。
 - 待你決定：① 今天一起修 origin 來源（是）；② 採 (A)，manifest 直接加，文件註明發佈前拿掉；③ 同意 `http://demo.yubico.com` 改為不信任。
 - 測試案例 T1–T5 核准（使用者指示開工）。
+
+---
+
+## 完工
+
+### 修改紀錄
+
+| 檔案:行號範圍 | 改了什麼 | 目的 | commit |
+|---|---|---|---|
+| 本檔開工段落、`codex/worklog/day-07.md:7` | 開工文件與對齊紀錄；Day 7 狀態改為已合併 | 測試案例先於實作定案 | `0ad87a1` |
+| `extension/src/background/trusted-origins.ts:1–49`（新增） | `TRUSTED_ORIGINS`（Yubico、localhost:3000）；`trustedOriginOf()` 先用 `sender.origin`，沒有才從 `sender.url` 推出，比對完整 origin | 門 ②：開放 localhost:3000，並擋下埠、協定、主機名稱不同的來源 | `af0f9d0` |
+| `extension/src/background/bridge-handler.ts:1–79`（新增） | `handleBridgeRequest()`：不可信回 `SecurityError`；可信時以 `{ ...payload, origin }` 覆蓋頁面自稱的 origin 再交給 authenticator（註冊、登入都是）；`normalizeError()` 自 `index.ts` 移入 | WebAuthn §5.8.1：origin 由瀏覽器（這裡是 background）填入；避免 localhost 頁面冒充 Yubico | `af0f9d0` |
+| `extension/src/background/index.ts:1–5`、`52–88` | 刪掉 `isTrustedSender()`、`handleMessage()`、`normalizeError()`，訊息監聽改呼叫 `handleBridgeRequest()`，並補齊監聽函式的註解 | 讓來源檢查可以不依賴 `chrome.*` 測試 | `af0f9d0` |
+| `extension/public/manifest.json:4`、`:7`、`:17`、`:25` | 三處 matches 加 `http://localhost:3000/*`；description 提到本機 RP（112 字元，Chrome 上限 132） | 門 ①：Chrome 才會在本機 RP 注入 content script | `af0f9d0` |
+| `extension/src/background/trusted-origins.test.ts:1–86`（新增） | T1、T2、T3、T5 | — | `af0f9d0` |
+| `extension/src/background/bridge-handler.test.ts:1–136`（新增） | T4（註冊、登入兩個入口；假 authenticator 確認收到的 origin，真的 `PQAuthenticator` 確認回 `SecurityError`；不可信 sender 不碰 authenticator） | — | `af0f9d0` |
+| `codex/PROTOCOL-GUIDE.html` 第 2、9、10 章與名詞表 | 攔截層取得 origin 的方式、適用網站、進度、測試數（Extension 71 個）、已知限制；名詞表新增 manifest、Match pattern、sender | 導覽跟上程式；新術語進名詞表 | `3693755` |
+| `extension/README.md:12`、`:133`；`extension/src/background/README.md` | 目標網站、安全說明、檔案對照 | 文件同步 | `3693755` |
+| `codex/REPORTS.md:411` | Decision Log 第 64 條 | 記錄「直接寫進 manifest」與 sender origin 的決策 | `3693755` |
+| `codex/FN-DSA-PLAN.md:132` | Day 8 勾選 | — | `3693755` |
+
+### 紅燈 → 綠燈
+
+實作前先把 `index.ts` 的既有行為原封不動搬進兩個新模組（只看網域、直接採用 `payload.origin`），讓測試跑出有意義的紅燈，而不是「找不到模組」。
+
+| 測試 | 實作前 | 實作後 |
+|---|---|---|
+| T1 | 3 個全紅（localhost 不被信任，回傳 null） | 綠燈 |
+| T2 | 綠燈（既有行為） | 綠燈 |
+| T3 | `http://demo.yubico.com/` 紅（只看網域，被當成可信）；其他 9 個綠（只信任 Yubico 時本來就擋得掉，由破壞檢查 B1 證明測試有效） | 綠燈 |
+| T4 | 4 個紅（localhost 先被信任檢查擋下）；「不可信 sender 不碰 authenticator」綠。origin 覆蓋本身由破壞檢查 B2 證明 | 綠燈 |
+| T5 | 4 個全紅（`TRUSTED_ORIGINS` 與 manifest 三處都沒有 localhost） | 綠燈 |
+
+合計實作前 23 個中 12 紅 11 綠；實作後 Extension 測試 71 個全部通過（原本 48 個 + 新增 23 個）。
+
+### 破壞檢查
+
+| 編號 | 破壞方式 | 結果 |
+|---|---|---|
+| B1（T3） | `trustedOriginOf()` 改回只比對網域（localhost 或 demo.yubico.com） | T3 的 3001、https localhost、http Yubico 三個變紅 |
+| B2（T4） | `handleBridgeRequest()` 改回直接傳 `message.payload` | T4 註冊、登入的 origin 檢查與 `SecurityError` 檢查共 4 個變紅 |
+| B3（T5） | manifest 的 `web_accessible_resources` 拿掉 localhost | T5 對應的一個變紅 |
+| B4（T5） | manifest 的 `content_scripts` 改成不限埠的 `http://localhost/*` | T5 對應的一個變紅 |
+
+四項都已還原，全部測試重新通過。
+
+### 必跑清單（`af0f9d0` 前）
+
+Python 108 passed；ruff check、format 通過；Extension 71 pass、typecheck 通過；前端 10 pass、lint、tsc 通過；KAT 2 pass。
+
+### 獨立審查（11/30，沒看過實作過程的子代理，範圍 `07b32a4..3693755`）
+
+**結論：沒有阻擋合併的問題。** T1–T5 每個子情境都有測試，預期值和核准表一致，沒有改弱或跳過；審查者自己跑 `bun test src` 71 pass、typecheck 無錯誤。
+
+| 發現 | 嚴重度 | 處理 |
+|---|---|---|
+| 工作紀錄缺紅燈與破壞檢查紀錄 | 中 | 審查時完工段落還沒 commit；本段的「紅燈 → 綠燈」「破壞檢查」就是這兩項紀錄，隨 `Day 8: 完工紀錄` 一起 commit |
+| 舊的 `isTrustedSender()` 用 `sender.url ?? sender.tab?.url`，新程式不再看 `tab.url`（`trusted-origins.ts:37–48`） | 低 | 不改。`tab.url` 是分頁網址，不一定是送出訊息的 frame，拿掉比較嚴格；content script 的訊息一定帶 `url`，Chrome 80 起也帶 `origin`，實際行為不變。核准表沒提到，在此記錄 |
+| `index.ts:85` 的 `.then(sendResponse)` 沒有 `.catch` | 低 | 記入待辦。`handleBridgeRequest()` 本身不會 reject，只有 `sendResponse` 自己丟錯（通道已關）時才會出現未處理的 rejection |
+| T4 連錯誤訊息文字也比對，比核准表嚴格 | 資訊 | 不改。這是加強；以後改錯誤文字時要一併更新 |
+
+審查確認沒問題的部分：authenticator 用到 origin 的地方（rpId 檢查 `authenticator.ts:246`、`:330`，get 的 rpId 預設值 `:329`，clientDataJSON `:282`、`:342`）現在全部是 sender origin，頁面控制的 origin 沒有其他路徑進入；`PQ_UV_STATUS` 仍只接受 Extension 自己的頁面；manifest 的 match pattern 合法；content script 沒有 `all_frames`，只在最上層 frame 注入。
+
+### 待辦清單（中途發現、今天不處理）
+
+- `extension/src/background/index.ts:85`：`handleBridgeRequest(...).then(sendResponse)` 可以補 `.catch`，和 UV 狀態查詢的寫法一致（獨立審查第 3 點）。
+- Chrome 文件沒有直接舉例「寫了埠就只符合該埠」（只說沒寫埠時符合所有埠）。Day 9 端到端時在 `localhost:3001` 開頁面，確認 Extension 不攔截。
+- `extension/dist/manifest.json` 是建置產物，今天沒有重建；Day 9 載入 Extension 前要先跑 `bun run build`。
