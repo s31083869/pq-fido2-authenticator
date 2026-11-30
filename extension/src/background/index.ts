@@ -1,7 +1,8 @@
-import { PQAuthenticator, WebAuthnError } from "./authenticator";
+import { PQAuthenticator } from "./authenticator";
+import { handleBridgeRequest, normalizeError } from "./bridge-handler";
 import { checkNativeUvHostStatus, type NativeUvMode } from "./native-uv";
 import { getSettings, saveSettings } from "./store";
-import type { BridgeRequestMessage, BridgeResponseMessage, Settings } from "@/types/messages";
+import type { BridgeRequestMessage } from "@/types/messages";
 
 const authenticator = new PQAuthenticator();
 
@@ -16,51 +17,8 @@ async function ensureDefaultSettings(): Promise<void> {
   await saveSettings(settings);
 }
 
-function isTrustedSender(sender: chrome.runtime.MessageSender): boolean {
-  const url = sender.url ?? sender.tab?.url;
-  if (!url) {
-    return false;
-  }
-  try {
-    const parsed = new URL(url);
-    return parsed.hostname === "demo.yubico.com";
-  } catch {
-    return false;
-  }
-}
-
 function isExtensionSender(sender: chrome.runtime.MessageSender): boolean {
   return sender.id === chrome.runtime.id;
-}
-
-function normalizeError(error: unknown): BridgeResponseMessage {
-  if (error instanceof WebAuthnError) {
-    return {
-      ok: false,
-      error: {
-        name: error.name,
-        message: error.message
-      }
-    };
-  }
-
-  if (error instanceof Error) {
-    return {
-      ok: false,
-      error: {
-        name: error.name || "Error",
-        message: error.message
-      }
-    };
-  }
-
-  return {
-    ok: false,
-    error: {
-      name: "Error",
-      message: "Unknown extension error"
-    }
-  };
 }
 
 async function handleNativeUvStatus(mode?: NativeUvMode) {
@@ -87,22 +45,19 @@ function isBridgeRequest(message: unknown): message is BridgeRequestMessage {
   return record.channel === "PQ_WEBAUTHN_BRIDGE";
 }
 
-async function handleMessage(message: BridgeRequestMessage): Promise<BridgeResponseMessage> {
-  const settings: Settings = await getSettings();
-
-  if (message.action === "create") {
-    const result = await authenticator.makeCredential(message.payload, settings);
-    return { ok: true, result };
-  }
-
-  const result = await authenticator.getAssertion(message.payload, settings);
-  return { ok: true, result };
-}
-
 chrome.runtime.onInstalled.addListener(() => {
   void ensureDefaultSettings();
 });
 
+/**
+ * background 的訊息入口：分派兩種訊息。
+ *
+ * - `PQ_UV_STATUS`：只有 Extension 自己的頁面（選項頁）能查詢 native host 狀態。
+ * - `PQ_WEBAUTHN_BRIDGE`：content script 轉來的 navigator.credentials.create/get，交給 handleBridgeRequest。
+ *
+ * 回傳 true 代表會非同步呼叫 sendResponse（Chrome 的規定，否則訊息通道會先關閉）；
+ * 其他訊息不處理，回傳 undefined。
+ */
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (isUvStatusRequest(message)) {
     if (!isExtensionSender(sender)) {
@@ -125,20 +80,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     return;
   }
 
-  if (!isTrustedSender(sender)) {
-    sendResponse({
-      ok: false,
-      error: {
-        name: "SecurityError",
-        message: "Sender origin is not allowed"
-      }
-    } satisfies BridgeResponseMessage);
-    return;
-  }
-
-  void handleMessage(message)
-    .then(sendResponse)
-    .catch((error) => sendResponse(normalizeError(error)));
+  // 來源檢查與 origin 覆蓋都在 handleBridgeRequest 裡（Day 8，決策 D5）：只服務 TRUSTED_ORIGINS 的頁面，
+  // 並改用 Chrome 給的 sender origin，不採用頁面在 payload 自稱的 origin（WebAuthn §5.8.1）。
+  void handleBridgeRequest(message, sender, authenticator, getSettings).then(sendResponse);
 
   return true;
 });

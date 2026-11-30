@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "PQ WebAuthn Hook",
-  "description": "Interception-based Post-Quantum WebAuthn authenticator for demo.yubico.com",
+  "description": "Interception-based Post-Quantum WebAuthn authenticator for demo.yubico.com and the local dev RP (localhost:3000)",
   "version": "0.1.0",
   "permissions": ["storage", "nativeMessaging"],
-  "host_permissions": ["https://demo.yubico.com/*"],
+  "host_permissions": ["https://demo.yubico.com/*", "http://localhost:3000/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -14,7 +14,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://demo.yubico.com/*"],
+      "matches": ["https://demo.yubico.com/*", "http://localhost:3000/*"],
       "js": ["content.js"],
       "run_at": "document_start"
     }
@@ -22,7 +22,7 @@
   "web_accessible_resources": [
     {
       "resources": ["injected.js", "chunks/*.js", "assets/*", "wasm/*.wasm"],
-      "matches": ["https://demo.yubico.com/*"]
+      "matches": ["https://demo.yubico.com/*", "http://localhost:3000/*"]
     }
   ],
   "options_page": "options.html"
