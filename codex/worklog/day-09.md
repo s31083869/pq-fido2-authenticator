@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-02（計畫原訂 11/24，已順延） |
 | 分支 | `day-09`（從 `origin/main` 4827d83 開出） |
-| 狀態 | 開工：對齊完成，M1–M8 已核准 |
+| 狀態 | 完工：M1–M8 全部符合預期，獨立審查已完成；待 PR 的 CI 結果 |
 
 ---
 
@@ -80,10 +80,10 @@ Extension 路線一次註冊經過的元件（`extension/README.md` 的 Runtime 
 | M1 | 在 `extension` 資料夾執行 `bun run build`；到 `chrome://extensions` 對本 Extension 按「重新載入」（第一次就用「載入未封裝項目」選 `extension/dist`） | 建置成功；Extension 卡片沒有紅色「錯誤」按鈕；`extension/dist/manifest.json` 的 `content_scripts.matches` 含 `http://localhost:3000/*` | Day 8 待辦；Decision Log #64 |
 | M2 | 開 Extension 的選項頁，確認 `UV mode` 是 `native-windows-hello`、Extension 是啟用狀態 | 設定已是（或改成）`native-windows-hello` | `extension/README.md` Windows Hello UV Setup |
 | M3 | 開 `http://localhost:3000`，按 F12 在 Console 輸入 `navigator.credentials.__pqWebAuthnHookInstalled` | 顯示 `true`（Extension 已攔截這個頁面） | 門 ①：manifest 列了 localhost:3000 |
-| M4 | 選單選 FN-DSA-512，使用者名稱 `ext512`，按註冊並完成 Windows Hello；接著切到登入分頁，用 `ext512` 登入（同樣會跳 Windows Hello） | 兩次都出現成功訊息；RP 的 log 顯示註冊的 alg 為 -54 | F17；COSE -54 = Falcon-512（`shared/pq-algorithms.json`） |
+| M4 | 選單選 FN-DSA-512，使用者名稱 `ext512`，按註冊並完成 Windows Hello；接著切到登入分頁，用 `ext512` 登入（同樣會跳 Windows Hello） | 兩次都出現成功訊息；RP 的 log（`verify.success` 的 `algorithm=`）顯示 -54 | F17；COSE -54 = Falcon-512（`shared/pq-algorithms.json`） |
 | M5 | 同 M4，改選 FN-DSA-1024，使用者名稱 `ext1024` | 同上，alg 為 -55 | 同上，-55 = Falcon-1024 |
 | M6 | 開 Extension 的 Service Worker Console，執行只印非機密欄位的指令（見下方「M6–M8 的詳細步驟」） | 有兩筆 `rpId` 為 `localhost` 的新憑證，`algorithm` 分別是 -54、-55，`signCount` 都是 1（註冊 0、登入一次加 1） | `src/types/messages.ts:111–120` 的 `PersistedCredential`；`src/background/store.ts:4` |
-| M7 | 以只讀模式查 `rp_server/data/rp.db`（指令見下方詳細步驟） | `ext512` 的 algorithm 為 -54、`ext1024` 為 -55，sign_count 都是 1；credential ID 前 12 字元和 M6 一致 | `rp_server/models.py:21–29`；和 M6 對照 |
+| M7 | 以只讀模式查 `rp_server/data/rp.db`（指令見下方詳細步驟） | `ext512` 的 algorithm 為 -54、`ext1024` 為 -55，sign_count 都是 1；credential ID 前 12 字元和 M6 一致 | `rp_server/models.py:22–31`；和 M6 對照 |
 | M8 | 停掉 3000 的前端，改在 3001 埠啟動，在網頁 Console 檢查攔截旗標（見下方詳細步驟） | 顯示 `undefined`（Extension 沒有注入）。**不要**在這個頁面按註冊 | Day 8 待辦；Chrome match pattern：寫了埠就只符合該埠 |
 
 #### M6–M8 的詳細步驟與判讀
@@ -194,3 +194,57 @@ M4–M5 會在 `rp_server/data/rp.db` 和 Extension 的 `chrome.storage` 各新�
 - 確認問題 2（RP 拿掉 -54、-55 時選 FN-DSA-512 註冊）：使用者回答「不會跳 Windows Hello，發題目那邊就出問題」。結論正確、位置有落差，Claude 補充：RP 照常發題目，只是清單裡沒有 -54；是前端的 `orderPubKeyCredParams()` 發現選到的演算法不在 RP 清單內而拋出錯誤，不呼叫 `navigator.credentials.create()`（Day 5 T6），所以請求根本到不了 Extension。
 - 確認問題 3（為什麼 M3 必須是 `true`，M8 才有意義）：使用者回答「實驗限定 3000 埠，沒攔截就不是用我們的 authenticator 簽章」。這說明的是 M3 對 M4–M5 的意義，不是對 M8。Claude 補充：M3 是 M8 的對照組；若 Extension 根本沒載入或壞掉，3001 也會是 `undefined`，單看 M8 分不出「manifest 擋下」和「Extension 沒運作」。同一個頁面、同一個 Extension，只換埠號、結果就從 `true` 變 `undefined`，才能把原因歸給 manifest 的埠限制。
 - 決定（12/2）：「待你決定」第 1 點採 (A)，今天不跑 Yubico 的 ML-DSA，留給 Day 12 回歸。使用者核准 M1–M8 清單（回覆「今天不跑 YUBICO」，對應「核准，不跑 Yubico」）。
+- 決定（12/2，獨立審查後）：使用者知悉開工 commit `cc823f0` 晚於 M1–M8 的執行，git 紀錄無法證明清單先定案；以「預期值可由程式與共用表獨立推導，並經獨立審查確認」補強，使用者回覆「知悉並接受」。
+
+---
+
+## 完工
+
+### 手動端到端結果（使用者親手執行，真的 Windows Hello，12/2）
+
+| 編號 | 結果 |
+|---|---|
+| M1 | 通過。`bun run build` 後重新載入 Extension，沒有錯誤；獨立審查以只讀確認 `extension/dist/manifest.json` 與 `public/manifest.json` 相同，`content_scripts.matches` 含 `http://localhost:3000/*`，dist 檔案時間 12/2 09:30，早於開工 commit |
+| M2 | 通過。UV mode 為 `native-windows-hello` |
+| M3 | 通過。`localhost:3000` 上 `navigator.credentials.__pqWebAuthnHookInstalled` 為 `true` |
+| M4 | 通過。`ext512` 以 FN-DSA-512 註冊與登入成功，alg -54 |
+| M5 | 通過。`ext1024` 以 FN-DSA-1024 註冊與登入成功，alg -55 |
+| M6 | 通過。使用者貼上的 Service Worker Console 表格：`CZIsGHgicZg6`、`localhost`、-54、1、`2026-12-02T01:34:43.055Z`；`0GXOdBTragfi`、`localhost`、-55、1、`2026-12-02T01:35:19.698Z`。credential ID 前 12 字元、algorithm、signCount 都和 M7 一致 |
+| M7 | 通過。Claude 以只讀模式查詢：`[('ext512', -54, 1, 'CZIsGHgicZg6'), ('ext1024', -55, 1, '0GXOdBTragfi')]` |
+| M8 | 通過。`localhost:3001` 上為 `undefined`，Extension 沒有注入 |
+
+M1–M5、M8 由使用者回報「結果都跟預期一樣」；M6 有使用者貼上的表格；M7 由 Claude 查詢。執行順序的偏差見對齊紀錄第 1 點。
+
+F17 後半（Extension 路線的 FN-DSA 端到端）完成；Day 8 待辦的「重建 `dist/`」與「確認 3001 不被攔截」也一併結案。
+
+### 修改紀錄
+
+今天沒有修改程式，也沒有新增自動化測試（不改程式邏輯，TDD 不適用）。
+
+| 檔案:行號範圍 | 改了什麼 | 目的 | commit |
+|---|---|---|---|
+| `codex/worklog/day-09.md`（新增） | 開工段落：手動清單 M1–M8 與詳細判讀、對齊紀錄、核准結果 | 記錄清單與對齊結果。清單在執行前寫好，但使用者執行完才核准，commit 也晚於執行，所以這個 commit **不能**證明清單先定案（見對齊紀錄第 1 點與獨立審查第 1 點） | `cc823f0` |
+| `codex/worklog/day-08.md:7` | 狀態改為 PR #10 已合併 | 同步 Day 8 狀態 | `cc823f0` |
+| `codex/FN-DSA-PLAN.md:138–139` | Day 9 兩項勾選 | 計畫進度 | `ed0f409` |
+| `codex/PROTOCOL-GUIDE.html:1379`、`:1383`、`:1392` | 第 10 章「已完成」加入 Day 9 結果；「進行中」改為 Day 10；「已知限制」加入 Extension 路線沒有憑證清單 | 導覽跟上進度 | `ed0f409` |
+| 本檔完工段落 | 結果、修改紀錄、審查 | 收尾 | 完工紀錄 commit |
+
+### 必跑清單
+
+`cc823f0`、`ed0f409` 前跑一次（兩個 commit 連續提交，只改文件，檢查跑完到提交之間沒有動到任何受檢查的檔案）：Python 108 passed；ruff check、format 通過；Extension 71 pass、typecheck 通過；前端 10 pass、lint、tsc 通過；KAT 2 pass。完工紀錄 commit 前再跑一次：Python 108 passed；ruff check、format 通過；Extension 71 pass、typecheck 通過；前端 10 pass、lint、tsc 通過；KAT 2 pass。
+
+### 獨立審查（12/2，沒看過實作過程的子代理，範圍 `4827d83..ed0f409` 加上未 commit 的完工段落）
+
+**結論：沒有阻擋合併的問題。** M1–M8 的預期值都能從程式與共用表推出來（signCount：`authenticator.ts:296` 註冊存 0、`:345` 登入加 1，`services.py:235` RP 同步；兩邊 credential ID 都是 base64url，`authenticator.ts:272–273`、`services.py:169`；-54／-55 來自 `shared/pq-algorithms.json`），不是照結果抄的。M6 指令只解構非機密欄位，不會印出私鑰；M7 是 `mode=ro` 的只讀 SELECT，欄位名稱正確；`__pqWebAuthnHookInstalled` 由 content script 以 `<script>` 插入、在頁面 main world 執行的 `installHook()` 設定（`injected/index.ts:188`），所以網頁 Console 看得到，M3／M8 的判斷成立。
+
+| # | 發現 | 嚴重度 | 處理 |
+|---|---|---|---|
+| 1 | 開工 commit `cc823f0` 已含執行結果，且和 `ed0f409` 同一秒提交，無法以 git 證明清單先定案 | 建議（需使用者知悉並接受） | 修改紀錄改寫該列；使用者已知悉並接受（見對齊紀錄最後一點） |
+| 2 | 修改紀錄寫「清單先於結果記錄並經核准」，與事實不符 | 建議 | 已改寫 |
+| 3 | M6 只有口頭確認，沒有表格內容 | 建議 | 使用者已貼上表格，補進 M6 結果 |
+| 4 | M1 結果沒有對應「dist manifest 含 localhost:3000」 | 建議 | 已補上審查者的只讀確認 |
+| 5 | 必跑清單只記 `cc823f0` 前 | 建議 | 已改寫，完工 commit 前重跑 |
+| 6 | `rp_server/models.py:21–29` 應為 `22–31` | 資訊 | 已修正 |
+| 7 | RP log 的欄位名是 `algorithm=`（`rp_server/app.py:206–214`） | 資訊 | M4 預期結果已改寫 |
+| 8 | 完工段落還沒有審查結果 | 資訊 | 即本段 |
+| 9 | `FN-DSA-PLAN.md` 的 Day 標題日期沒有順延 | 資訊 | 不改；前幾天也沒改標題日期，工作紀錄已註明順延 |
