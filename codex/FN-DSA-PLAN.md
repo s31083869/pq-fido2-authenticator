@@ -135,8 +135,8 @@
 **完成標準**：WASM 版 Falcon 與官方 KAT 一致。
 
 ### Day 9｜11/24：Extension 路線端到端（F17 後半）
-- [ ] 載入 extension，對本機 RP 跑 -54、-55 的註冊 + 登入（2h）
-- [ ] 檢查 `chrome.storage` 與 DB 的 `algorithm`（1h）
+- [x] 載入 extension，對本機 RP 跑 -54、-55 的註冊 + 登入（2h）
+- [x] 檢查 `chrome.storage` 與 DB 的 `algorithm`（1h）
 
 **完成標準**：Extension 路線的 FN-DSA 端到端成功。
 
