@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-03（計畫原訂 11/25，已順延） |
 | 分支 | `day-10`（從 `origin/main` a1283dd 開出） |
-| 狀態 | 開工：測試案例已核准（12/3），實作中 |
+| 狀態 | 完工：T1–T5 實作、破壞檢查、獨立審查與審查後修正都已完成 |
 
 ---
 
@@ -107,7 +107,8 @@ pytest：④ 轉成 RP 要的格式 → POST /register/verify → 查 DB → 再
 
 ### 待辦清單（中途發現、今天不處理）
 
-（目前沒有）
+1. **liboqs-python 0.14.1 已從 PyPI 索引下架**（12/3 發現）：`https://pypi.org/simple/liboqs-python/` 只剩 0.16.0.x，`/pypi/liboqs-python/0.14.1/json` 回 404。鎖檔記錄的 wheel 網址（files.pythonhosted.org）仍可下載，所以 `uv sync --locked` 與 CI 目前不受影響；但任何會重新解析的指令（`uv lock`、`uv add`）都會把它升到 0.16.0.2。今天加 `cryptography` 時就遇到，改為手動編輯鎖檔。是否升級 liboqs-python／liboqs 需要使用者決定（CLAUDE.md「新增或升級任何依賴套件之前要先問」）。
+2. **RP 不檢查 signCount 是否遞增**：`rp_server/services.py:233` 的註解已註明「尚未檢查是否遞增」。T5 (b) 的設計已避開它（2 > 0），但複製偵測（WebAuthn §6.1.1、§7.2 第 21 步）仍未實作，建議列入 Day 11 的安全 backlog。
 
 ### 對齊紀錄
 
@@ -123,3 +124,60 @@ pytest：④ 轉成 RP 要的格式 → POST /register/verify → 查 DB → 再
 - 待你決定 1：同意在 `pyproject.toml` dev 群組明列 `cryptography`（不升級，對應鎖檔 46.0.3）。
 - 待你決定 2：T2 五種演算法都跑。
 - 測試案例 T1–T5（含 T1d）核准。
+
+---
+
+## 完工
+
+### 修改紀錄
+
+| 檔案:行號 | 改了什麼 | 目的 | commit |
+|---|---|---|---|
+| `codex/worklog/day-10.md` | 開工段落、測試案例、對齊紀錄 | 測試案例先於實作定案 | `ac9cece` |
+| `pyproject.toml:24–25`、`uv.lock:641`、`uv.lock:665` | dev 群組明列 `cryptography>=46.0.3`；鎖檔手動加兩行（見待辦 1） | NIST DRBG 需要 AES-256，不依賴 fido2 間接帶入 | `b9d3932` |
+| `tests/kat/nist_drbg.py:1–85`（新增） | NIST AES-256 CTR-DRBG 的 Python 版（對應 rng.c 與 `nist-drbg.ts`） | native KAT 的決定性亂數 | `1e4d8ff` |
+| `tests/kat/test_native_falcon_kat.py:1–197`（新增） | `nist_kat_randomness()` 用 ctypes 把 `OQS_randombytes` 換成 DRBG 並在結束時切回 system；T1（Falcon-512／1024 各 100 筆）、T1d | native liboqs 對官方 KAT；確認不汙染其他測試 | `1e4d8ff` |
+| `pyproject.toml:35` | tests/kat 的說明改為「bun 與 pytest 都有」 | 註解與現況一致 | `1e4d8ff` |
+| `rp_server/tests/test_authentication_verify.py:218–288` | `_flip_last_signature_bit`、`_bump_sign_count`、T5（2 種竄改 × 2 種 FN-DSA，含合法對照組） | RP 拒絕被竄改的 FN-DSA assertion | `39f3f9b` |
+| `extension/scripts/extension-flow.ts:1–112`（新增） | 常駐 bun 腳本：stdin／stdout 一行一個 JSON，`create`／`get`／`credentials`；真的 PQAuthenticator + 從檔案載入的 pq_bridge.wasm + chrome.storage mock | 讓 pytest 驅動真的 Extension authenticator | `71327a4` |
+| `extension/tsconfig.json:17` | include 加入 `scripts/extension-flow.ts` | 型別檢查涵蓋新腳本（比照 `wasm-sign-vectors.ts`） | `71327a4` |
+| `tests/integration/test_extension_route.py:1–265`（新增） | `ExtensionDriver`（背景執行緒讀 stdout、單一指令逾時 120 秒、stderr 寫入暫存檔、關閉時逾時就強制終止；後三項依獨立審查於 `16f91a5` 補上）、T2（五種演算法註冊，DB 與 chrome.storage）、T3（登入 signCount 0→1）、T4（FN-DSA 簽章翻轉被拒、signCount 不變） | Extension 路線 F14、F15 自動化 | `71327a4` |
+| `codex/FN-DSA-PLAN.md:143–147`、`codex/PROTOCOL-GUIDE.html:1212`、`:1379`、`:1478` | 勾選 Day 10、結果；導覽的 KAT 現況、測試數量與 Day 10 摘要、DRBG 名詞補 Python 版 | 文件同步 | 完工 commit |
+| `tests/integration/test_extension_route.py`、`extension/scripts/extension-flow.ts`、`tests/kat/test_native_falcon_kat.py` | 依獨立審查建議 1、3：驅動器的逾時與資源回收、補齊註解 | 避免 bun 卡住時 CI 一直等；符合註解守則 | `16f91a5` |
+
+今天沒有修改任何產品程式（`authenticator/`、`rp_server/`、`extension/src/` 的非測試檔）。
+
+### 紅燈 → 綠燈
+
+| 測試 | 紅燈（實作前） | 綠燈 |
+|---|---|---|
+| T1、T1d | `ModuleNotFoundError: No module named 'nist_drbg'`（收集階段失敗） | 3 passed（約 2 秒）：native liboqs 0.14.0 的 Falcon-512／1024 各 100 筆與官方 KAT 逐 byte 一致 |
+| T5 | 寫完直接綠燈（4 passed）：如開工文件所預期，RP 既有行為已正確，防線靠破壞檢查 | 同左 |
+| T2–T4 | 驅動腳本不存在，bun 立即結束，寫入 stdin 時 `OSError: [Errno 22] Invalid argument` | 12 passed |
+
+### 破壞檢查（每項都在改壞後確認失敗，再還原並確認回到綠燈）
+
+| 改壞的地方 | 結果 |
+|---|---|
+| T1：sm 的 NIST 標頭改成 `nist_header + 7` | 2 failed：(b) 100 筆全部不同；(a) 仍通過，符合「(a) 只驗 DRBG」的設計 |
+| T1：DRBG `_increment_v` 改成不遞增 | 2 failed：(a) seed／msg 雜湊第一筆就不同 |
+| T1d：拿掉切回 `system` | 1 failed，失敗方式是 `OSError`（liboqs 呼叫到已被回收的 ctypes callback，存取違規）。不是預期的「兩把金鑰相同」斷言，但證明沒切回去時後續產生金鑰會出錯，這一行是必要的 |
+| T5、T4：RP `services.py:228` 驗章改成 `True or …` | T5 4 failed；T4 2 failed |
+| T3：RP `services.py:235` 不寫回 signCount | 5 failed |
+| T2：Extension `authenticator.ts` 存進 storage 的 `algorithm` 寫死 -48 | 8 failed、2 passed（-k 同時選到登入測試；通過的 2 個正是 -48 本身） |
+
+### 必跑清單
+
+每次 commit 前都跑完並全部通過。最後一次（`16f91a5` 前）：pytest 127 passed、ruff check／format 通過、Extension 71 個與 typecheck 通過、前端 10 個與 lint、tsc 通過、WASM KAT 2 個通過。
+
+### 獨立審查
+
+12/3，交給沒看過實作過程的子代理，範圍 `origin/main..71327a4` 加上未 commit 的完工段落與文件。審查者實際執行 T1–T5 相關測試（28 個通過），並以 `pytest --collect-only` 確認共 127 個。
+
+- **必須修正**：無。
+- **確認無誤**：T1 (a)(b)(c)、T1d、T2–T5 都對應核准的預期結果，預期值來自官方 KAT 雜湊表、FIPS 204、Falcon v1.2、WebAuthn；DRBG callback 出錯時不會造成假陽性；bun 子程序失敗時測試會失敗；沒有修改產品程式；依賴只新增 `cryptography`，liboqs-python 仍是 0.14.1；完工紀錄的行號與文件數字（108→127）正確；CI（ubuntu，`BUILD_SHARED_LIBS=ON`）上 ctypes 呼叫可以成立。
+- **建議與處理**：
+  1. 驅動器的 `readline()` 沒有逾時、stderr 管線沒人讀可能塞滿、`wait` 逾時沒有 `kill()` → **已修正**（`16f91a5`）。修正後另做檢查：腳本路徑指到不存在的檔案時，測試仍失敗（2 failed）；`-W error::ResourceWarning` 下 12 個通過。
+  2. T1d 在破壞檢查中是以 `OSError` 失敗、Linux 上可能 segfault → 已在本紀錄的破壞檢查表如實記錄，審查者同意可接受，不修改。
+  3. `ExtensionDriver.__init__`、`FileWasmSigner` 兩個方法、DRBG callback `fill` 缺註解 → **已補上**（`16f91a5`）。
+  4. 狀態欄與「獨立審查（待填）」不一致 → 已隨本段一併更新。

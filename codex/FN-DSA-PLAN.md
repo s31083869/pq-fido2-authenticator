@@ -140,11 +140,11 @@
 
 **完成標準**：Extension 路線的 FN-DSA 端到端成功。
 
-### Day 10｜11/25：F13–F16 測試補強
-- [ ] 官方 KAT 測試納入專案（只存雜湊值，不放 3 MB 的 KAT 檔）（1.5h）
-- [ ] 補齊缺少的選擇／註冊／登入／負向測試，跑全部測試（1.5h）
+### Day 10｜11/25（實際 12/3）：F13–F16 測試補強
+- [x] 官方 KAT 測試納入專案（只存雜湊值，不放 3 MB 的 KAT 檔）（1.5h）（WASM 版在 Day 7 完成；12/3 補 native liboqs 版，`tests/kat/test_native_falcon_kat.py`）
+- [x] 補齊缺少的選擇／註冊／登入／負向測試，跑全部測試（1.5h）（12/3：Extension 路線整合測試 T2–T4、RP 竄改 FN-DSA assertion T5；詳見 `codex/worklog/day-10.md`）
 
-**完成標準**：workflow.md F13–F16 的驗收標準都有對應測試。
+**完成標準**：workflow.md F13–F16 的驗收標準都有對應測試。結果：達成；Python 測試由 108 個增為 127 個（KAT 與 Extension 路線整合測試都由 pytest 執行），Extension、前端、WASM KAT 數量不變。
 
 ### Day 11｜11/26：F18 文件同步 + F19 安全 backlog
 - [ ] 同步 README、交接文件、`codex/REPORTS.md`、`codex/ARCHITECTURE_EXPLAINED.md`、協議導覽 `codex/PROTOCOL-GUIDE.html`（2h）
