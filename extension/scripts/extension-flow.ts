@@ -39,12 +39,27 @@ const SETTINGS: Settings = {
  * 這裡改從檔案讀取同一份 WASM，金鑰產生與簽章走的是同一個 LiboqsWasmBridge。
  */
 class FileWasmSigner implements PQSigner {
+  /** @param bridge 已用 pq_bridge.wasm 的 bytes 初始化的 WASM 橋接，整個程序共用一個 */
   constructor(private readonly bridge: LiboqsWasmBridge) {}
 
+  /**
+   * 用 WASM 版 liboqs 產生金鑰對（註冊時 makeCredential 呼叫）。
+   *
+   * @param algorithm COSE 演算法編號（-48／-49／-50／-54／-55）
+   * @returns 原始公鑰與私鑰 bytes；公鑰會被包成 COSE_Key 放進 authData 的 credentialPublicKey
+   */
   async generateKeyPair(algorithm: SupportedAlg): Promise<GeneratedKeyPair> {
     return this.bridge.generateKeyPair(algorithm);
   }
 
+  /**
+   * 用 WASM 版 liboqs 簽章（登入時 getAssertion 呼叫）。
+   *
+   * @param algorithm 註冊時選定、存在 chrome.storage 的 COSE 演算法編號
+   * @param privateKey 註冊時存下的私鑰
+   * @param message 被簽的資料：authenticatorData ‖ SHA-256(clientDataJSON)（WebAuthn §6.3.3）
+   * @returns 簽章；FN-DSA 長度不固定，原封不動回傳
+   */
   async sign(algorithm: SupportedAlg, privateKey: Uint8Array, message: Uint8Array): Promise<Uint8Array> {
     return this.bridge.sign(algorithm, privateKey, message);
   }

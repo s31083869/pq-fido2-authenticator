@@ -55,6 +55,11 @@ def nist_kat_randomness() -> Iterator[List[Optional[NistCtrDrbg]]]:
     errors: List[str] = []
 
     def fill(buffer: ctypes.POINTER(ctypes.c_uint8), length: int) -> None:
+        """liboqs 每次呼叫 OQS_randombytes(buffer, length) 時執行：把 DRBG 的下一段 length bytes 寫進 buffer。
+
+        輸入：liboqs 配置的緩衝區指標與要填的長度。輸出：無（直接寫入 buffer）。
+        每次呼叫對應 DRBG 的一次 random_bytes()，切法與官方流程一致才能重現 KAT。
+        """
         drbg = holder[0]
         if drbg is None:
             # ctypes callback 裡丟例外不會傳回 Python 呼叫端，所以先記下，離開時再檢查

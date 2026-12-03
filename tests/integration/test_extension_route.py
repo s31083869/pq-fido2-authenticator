@@ -23,10 +23,13 @@ from __future__ import annotations
 
 import base64
 import json
+import queue
 import shutil
 import subprocess
+import tempfile
+import threading
 from pathlib import Path
-from typing import Iterator
+from typing import IO, Iterator, Optional
 
 import pytest
 
@@ -42,24 +45,56 @@ from test_python_route import (
 ROOT = Path(__file__).resolve().parents[2]
 DRIVER_SCRIPT = ROOT / "extension" / "scripts" / "extension-flow.ts"
 
+# 單一指令最多等多久（秒）：WASM 產生 ML-DSA-87／Falcon-1024 金鑰在本機不到 1 秒，
+# 120 秒只是防止 bun 卡住時整個 CI job 一直等到逾時，卡住就讓這個測試失敗
+REPLY_TIMEOUT_SECONDS = 120
+
 
 class ExtensionDriver:
     """透過 stdin／stdout（一行一個 JSON）驅動 bun 子程序裡真的 Extension authenticator。
 
     做什麼：send() 寫入一個指令、讀回一行結果；指令格式見 extension/scripts/extension-flow.ts。
     為什麼用常駐子程序：chrome.storage mock 只存在記憶體，註冊與登入必須在同一個程序裡。
+    為什麼用背景執行緒讀 stdout：Windows 的管線不支援 select，readline() 本身沒有逾時；
+    改由執行緒把每一行放進 queue，send() 用 queue.get(timeout=…)，bun 卡住時測試會失敗而不是一直等。
     """
 
-    def __init__(self, process: subprocess.Popen) -> None:
+    def __init__(self, process: subprocess.Popen, stderr_log: IO[str]) -> None:
+        """輸入：已啟動的 bun 子程序（stdin／stdout 為文字管線）、收集它 stderr 的暫存檔（失敗時附在訊息裡）。"""
         self._process = process
+        self._stderr_log = stderr_log
+        self._lines: "queue.Queue[Optional[str]]" = queue.Queue()
+        threading.Thread(target=self._pump_stdout, daemon=True).start()
+
+    def _pump_stdout(self) -> None:
+        """背景執行緒：逐行讀 bun 的 stdout 放進 queue；子程序結束（讀到 EOF）時放入 None 當結束記號。"""
+        assert self._process.stdout is not None
+        for line in self._process.stdout:
+            self._lines.put(line)
+        self._lines.put(None)
+
+    def _stderr_text(self) -> str:
+        """回傳 bun 到目前為止寫到 stderr 的內容，讓失敗訊息看得出 bun 端的錯誤原因。"""
+        self._stderr_log.flush()
+        self._stderr_log.seek(0)
+        return self._stderr_log.read()
 
     def send(self, command: dict) -> dict:
-        """送出一個指令並回傳腳本的回應；腳本回報失敗（ok = false）時直接讓測試失敗並附上原因。"""
-        assert self._process.stdin is not None and self._process.stdout is not None
+        """送出一個指令並回傳腳本回應的 result。
+
+        輸入：指令 dict（op 與 payload）。輸出：腳本回應的 result 欄位。
+        以下情況直接讓測試失敗並附上 bun 的 stderr：逾時沒有回應、子程序提前結束、腳本回報 ok = false。
+        """
+        assert self._process.stdin is not None
         self._process.stdin.write(json.dumps(command) + "\n")
         self._process.stdin.flush()
-        line = self._process.stdout.readline()
-        assert line, "extension driver exited unexpectedly"
+        try:
+            line = self._lines.get(timeout=REPLY_TIMEOUT_SECONDS)
+        except queue.Empty:
+            pytest.fail(f"extension driver timed out; stderr:\n{self._stderr_text()}")
+        assert line is not None, (
+            f"extension driver exited unexpectedly; stderr:\n{self._stderr_text()}"
+        )
         reply = json.loads(line)
         assert reply["ok"] is True, f"extension driver error: {reply}"
         return reply["result"]
@@ -70,24 +105,36 @@ def extension() -> Iterator[ExtensionDriver]:
     """啟動一個全新的 bun 驅動腳本（每個測試各自一份 chrome.storage），測試結束後關閉。
 
     找不到 bun 時直接失敗而不是跳過，和 test_wasm_cross_verify.py 相同（CI 的 Python 工作已安裝 bun）。
+    stderr 寫進暫存檔而不是管線：沒人讀的管線緩衝區塞滿時，bun 會卡在寫入。
+    關閉時先關 stdin（腳本讀到 EOF 會自行結束），60 秒內沒結束就強制終止，不留背景程序。
     """
     bun = shutil.which("bun")
     assert bun is not None, "bun is required to run the extension driver"
-    process = subprocess.Popen(
-        [bun, str(DRIVER_SCRIPT)],
-        cwd=ROOT,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-    )
-    try:
-        yield ExtensionDriver(process)
-    finally:
-        assert process.stdin is not None
-        process.stdin.close()
-        process.wait(timeout=60)
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stderr_log:
+        process = subprocess.Popen(
+            [bun, str(DRIVER_SCRIPT)],
+            cwd=ROOT,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=stderr_log,
+            text=True,
+            encoding="utf-8",
+        )
+        try:
+            yield ExtensionDriver(process, stderr_log)
+        finally:
+            assert process.stdin is not None and process.stdout is not None
+            try:
+                process.stdin.close()
+            except OSError:
+                # bun 已經結束時關閉管線可能失敗；接下來的 wait 仍會回收子程序
+                pass
+            try:
+                process.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            process.stdout.close()
 
 
 def _b64url(data: bytes) -> str:
