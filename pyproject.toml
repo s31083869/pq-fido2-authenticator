@@ -21,6 +21,8 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    # tests/kat 的 NIST CTR-DRBG 需要 AES-256（Day 10 T1）；版本對應 uv.lock 既有的 46.0.3，不升級
+    "cryptography>=46.0.3",
     "pyright>=1.1.407",
     "pytest>=8.4.2",
     "ruff>=0.14.4",
