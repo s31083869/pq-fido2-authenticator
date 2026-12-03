@@ -149,6 +149,8 @@
 ### Day 11｜11/26：F18 文件同步 + F19 安全 backlog
 - [ ] 同步 README、交接文件、`codex/REPORTS.md`、`codex/ARCHITECTURE_EXPLAINED.md`、協議導覽 `codex/PROTOCOL-GUIDE.html`（2h）
 - [ ] 檢視安全 backlog，記錄 FN-DSA 相關風險（1h）
+- [ ] Day 5 審查留下的 4 項待辦（`day-05.md:164–167`；原訂 Day 10，12/3 使用者決定移到 Day 11）：RP origin 檢查的回歸測試；`import rp_server.app` 會開啟 `rp_server/data/rp.db`；`orderPubKeyCredParams()` 不修改輸入的測試；整合測試是否模擬 user.id 轉換
+- [ ] 決定是否升級 liboqs-python／liboqs（0.14.1 已從 PyPI 索引下架，見 `day-10.md` 待辦 1）
 
 **完成標準**：文件與程式的支援狀態一致。
 

@@ -110,6 +110,8 @@ pytest：④ 轉成 RP 要的格式 → POST /register/verify → 查 DB → 再
 1. **liboqs-python 0.14.1 已從 PyPI 索引下架**（12/3 發現）：`https://pypi.org/simple/liboqs-python/` 只剩 0.16.0.x，`/pypi/liboqs-python/0.14.1/json` 回 404。鎖檔記錄的 wheel 網址（files.pythonhosted.org）仍可下載，所以 `uv sync --locked` 與 CI 目前不受影響；但任何會重新解析的指令（`uv lock`、`uv add`）都會把它升到 0.16.0.2。今天加 `cryptography` 時就遇到，改為手動編輯鎖檔。是否升級 liboqs-python／liboqs 需要使用者決定（CLAUDE.md「新增或升級任何依賴套件之前要先問」）。
 2. **RP 不檢查 signCount 是否遞增**：`rp_server/services.py:233` 的註解已註明「尚未檢查是否遞增」。T5 (b) 的設計已避開它（2 > 0），但複製偵測（WebAuthn §6.1.1、§7.2 第 21 步）仍未實作，建議列入 Day 11 的安全 backlog。
 
+3. **Day 5 審查留給 Day 10 的 4 項待辦沒有處理**（`day-05.md:164–167`）：開工時只對照計畫書，漏看 Day 5 待辦清單，PR #12 開出後才發現。12/3 告知使用者，使用者決定移到 Day 11（已加進 `FN-DSA-PLAN.md` Day 11）。
+
 ### 對齊紀錄
 
 12/3 介紹後的確認問答：
