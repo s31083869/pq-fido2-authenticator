@@ -213,3 +213,76 @@ def test_verify_rejects_credential_with_algorithm_outside_registry(
 
     assert response.status_code == 400
     assert response.get_json()["message"] == "Unsupported algorithm"
+
+
+def _flip_last_signature_bit(auth_data: bytes, signature: bytes) -> tuple:
+    """竄改方式 (a)：authenticatorData 不動，把簽章最後一個 byte 的最低位元翻轉。"""
+    return auth_data, signature[:-1] + bytes([signature[-1] ^ 0x01])
+
+
+def _bump_sign_count(auth_data: bytes, signature: bytes) -> tuple:
+    """竄改方式 (b)：簽章不動，把 authenticatorData 的 signCount 從 1 改成 2。
+
+    authenticatorData 第 33–36 bytes（索引 33:37）是 signCount，大端序（WebAuthn §6.1）。
+    RP 目前不檢查 signCount 是否遞增（rp_server/services.py 的既有待辦）；改成 2 仍大於 DB 裡的 0，
+    將來補上遞增檢查也不會先擋下，所以這個竄改只能靠簽章抓到。
+    這模擬攻擊者想讓複製出來的憑證看起來計數正常（WebAuthn §6.1.1 用 signCount 偵測複製）。
+    """
+    return auth_data[:33] + (2).to_bytes(4, "big"), signature
+
+
+@pytest.mark.parametrize(
+    ("cose_alg", "oqs_name"),
+    [(-54, "Falcon-512"), (-55, "Falcon-1024")],
+    ids=["FN-DSA-512", "FN-DSA-1024"],
+)
+@pytest.mark.parametrize(
+    "tamper",
+    [_flip_last_signature_bit, _bump_sign_count],
+    ids=["a-signature-bit", "b-auth-data-sign-count"],
+)
+def test_verify_rejects_tampered_fn_dsa_assertion(
+    tmp_path: Path, cose_alg: int, oqs_name: str, tamper
+) -> None:
+    """Day 10 T5：FN-DSA 的合法 assertion 被竄改後，RP 回 400 Invalid signature。
+
+    (a) 翻轉簽章一個 bit；(b) 簽章不動、改 authenticatorData 的 signCount。
+    依據：workflow.md F15、F16（負向）；WebAuthn §7.2：簽章涵蓋 authenticatorData ‖
+    SHA-256(clientDataJSON) 的每一個 byte，驗章失敗必須拒絕。錯誤訊息沿用本檔 T2 的既有行為。
+    最後再送一次未竄改的合法 assertion 並預期成功，證明失敗只來自竄改，不是測試資料本身有誤。
+    """
+    settings = RPSettings(database_url=f"sqlite:///{tmp_path / 'rp.db'}")
+    client = create_app(settings).test_client()
+
+    def signed_login() -> tuple:
+        """向 RP 取一個新的 challenge，回傳 (clientDataJSON, authenticatorData, 合法簽章)。"""
+        challenge = _issue_challenge(client)
+        client_data_json = (
+            f'{{"type":"webauthn.get","challenge":"{challenge}",'
+            f'"origin":"http://localhost:3000"}}'
+        ).encode("utf-8")
+        auth_data = _login_auth_data()
+        signature = signer.sign(auth_data + hashlib.sha256(client_data_json).digest())
+        return client_data_json, auth_data, signature
+
+    with oqs.Signature(oqs_name) as signer:
+        public_key = signer.generate_keypair()
+        with Database(settings).session() as session:
+            user = ensure_user(session, USERNAME, "Alice", user_handle="alice-handle")
+            # DB 存的是 COSE 編號（-54／-55），RP 驗章時用它查出 Falcon-512／Falcon-1024
+            store_credential(
+                session, user, CREDENTIAL_ID, _b64url(public_key), cose_alg
+            )
+
+        client_data_json, auth_data, signature = signed_login()
+        tampered_auth_data, tampered_signature = tamper(auth_data, signature)
+        rejected = _verify(
+            client, client_data_json, tampered_auth_data, tampered_signature
+        )
+
+        # 對照組：重新取 challenge、簽一份完全合法的 assertion
+        control = _verify(client, *signed_login())
+
+    assert rejected.status_code == 400
+    assert rejected.get_json()["message"] == "Invalid signature"
+    assert control.status_code == 200, control.get_json()

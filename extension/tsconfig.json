@@ -14,5 +14,5 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src", "vite.config.ts", "scripts/wasm-sign-vectors.ts", "../tests/kat"]
+  "include": ["src", "vite.config.ts", "scripts/wasm-sign-vectors.ts", "scripts/extension-flow.ts", "../tests/kat"]
 }
