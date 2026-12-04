@@ -103,3 +103,23 @@ export async function upsertCredential(record: PersistedCredential): Promise<voi
   }
   await saveStore(store);
 }
+
+/**
+ * 刪除一張憑證（Day 11，供 signalUnknownCredential 使用）。
+ *
+ * 只刪除 rpId **而且** credentialId 都相符的那一筆：WebAuthn L3 §5.1.10.2 的 unknownCredentialId
+ * 動作要求兩個條件同時成立，只比 ID 的話，某個網站就能刪掉使用者在其他網站的憑證。
+ * 私鑰存在同一筆紀錄裡，刪掉紀錄就是刪掉私鑰。找不到符合的紀錄時什麼都不做。
+ *
+ * @param rpId 憑證所屬的網站（已由 bridge-handler 確認等於呼叫者網域）
+ * @param credentialId 要刪除的 credential ID（base64url）
+ */
+export async function deleteCredential(rpId: string, credentialId: string): Promise<void> {
+  const store = await loadStore();
+  const remaining = store.credentials.filter(
+    (item) => !(item.rpId === rpId && item.credentialId === credentialId)
+  );
+  if (remaining.length !== store.credentials.length) {
+    await saveStore({ schemaVersion: STORE_SCHEMA_VERSION, credentials: remaining });
+  }
+}

@@ -91,11 +91,53 @@ export interface BridgeGetRequestMessage extends BridgeRequestBase {
   payload: RequestRequestPayload;
 }
 
-export type BridgeRequestMessage = BridgeCreateRequestMessage | BridgeGetRequestMessage;
+/** Day 11：列出呼叫者網站的憑證，供前端的憑證清單顯示（demo 用，真的瀏覽器沒有這個功能）。 */
+export interface BridgeListRequestMessage extends BridgeRequestBase {
+  action: "list";
+  payload?: Record<string, never>;
+}
+
+/**
+ * Day 11：PublicKeyCredential.signalUnknownCredential() 的參數（WebAuthn L3 §5.1.10 UnknownCredentialOptions）。
+ * 欄位來自頁面，型別未經檢查，所以宣告成 unknown，由 bridge-handler 驗證。
+ */
+export interface SignalUnknownRequestPayload {
+  rpId?: unknown;
+  credentialId?: unknown;
+}
+
+/** Day 11：RP 已不認得某張憑證，請 Authenticator 刪除（§5.1.10.2）。 */
+export interface BridgeSignalUnknownRequestMessage extends BridgeRequestBase {
+  action: "signalUnknown";
+  payload: SignalUnknownRequestPayload;
+}
+
+export type BridgeRequestMessage =
+  | BridgeCreateRequestMessage
+  | BridgeGetRequestMessage
+  | BridgeListRequestMessage
+  | BridgeSignalUnknownRequestMessage;
+
+/**
+ * Day 11：前端憑證清單的一筆資料。欄位名稱與 Python bridge 的 `__pqListCredentials` 相同（snake_case），
+ * 讓前端用同一段程式顯示兩條路線的清單。
+ */
+export interface ListedCredential {
+  id: string;
+  rp_id: string;
+  user_handle: string;
+  decoded_user_handle: string | null;
+  last_used: number | null;
+}
+
+export interface ListCredentialsResult {
+  credentials: ListedCredential[];
+}
 
 export interface BridgeSuccessMessage {
   ok: true;
-  result: RegistrationResponsePayload | AuthenticationResponsePayload;
+  // list 回傳 ListCredentialsResult；signalUnknown 依 §5.1.10 不回報是否刪除，回傳 null
+  result: RegistrationResponsePayload | AuthenticationResponsePayload | ListCredentialsResult | null;
 }
 
 export interface BridgeErrorMessage {

@@ -5,7 +5,11 @@ const REQUEST_SOURCE = "PQ_WEBAUTHN_INJECTED";
 const RESPONSE_SOURCE = "PQ_WEBAUTHN_CONTENT";
 const HOOK_FLAG = "__pqWebAuthnHookInstalled";
 
-type BridgeAction = "create" | "get";
+type BridgeAction = "create" | "get" | "list" | "signalUnknown";
+
+// Day 11：injected.js 掛好 __pqListCredentials 後發出的事件名稱。content.js 要先讀設定才插入本腳本，
+// 前端掛載時可能還沒有這個函式；前端聽到事件後再讀一次清單（frontend/src/lib/credential-sync.ts）。
+const READY_EVENT = "pq-authenticator-ready";
 
 function randomId(): string {
   return crypto.randomUUID();
@@ -188,4 +192,55 @@ function installHook(): void {
   credentials[HOOK_FLAG] = true;
 }
 
+/**
+ * 提供前端憑證清單用的 `window.__pqListCredentials()`（Day 11，demo 專用）。
+ *
+ * 回傳格式和 Python bridge 的同名函式相同（`{ credentials: [...] }`），由 background 只列出
+ * 這個網站（rpId 等於頁面網域）的憑證。掛好後發出 READY_EVENT，讓已經掛載的前端重讀一次。
+ */
+function installCredentialList(): void {
+  const target = window as Window & { __pqListCredentials?: () => Promise<unknown> };
+  target.__pqListCredentials = () => requestBridge("list", {});
+  window.dispatchEvent(new Event(READY_EVENT));
+}
+
+/**
+ * 改寫 `PublicKeyCredential.signalUnknownCredential()`（WebAuthn L3 §5.1.10.2，Day 11）。
+ *
+ * RP 告訴 Authenticator「這張憑證我已經不認得」時，改交給 Extension 刪除私鑰。payload 只帶 rpId 與
+ * credentialId；origin 由 background 依 Chrome 給的 sender 決定，不採用頁面自稱的值。
+ * background 回傳的錯誤在這裡還原成規格規定的例外型別：credentialId 不是 base64url → TypeError；
+ * rpId 不屬於 origin → SecurityError（DOMException）。成功時一律 resolve undefined（§5.1.10 不回報是否刪除）。
+ */
+function installSignalHook(): void {
+  const pkc = window.PublicKeyCredential as
+    | (typeof PublicKeyCredential & {
+        signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
+        __pqSignalHooked?: boolean;
+      })
+    | undefined;
+  if (typeof pkc !== "function" || pkc.__pqSignalHooked) {
+    return;
+  }
+
+  pkc.signalUnknownCredential = async (options) => {
+    try {
+      await requestBridge("signalUnknown", {
+        rpId: options?.rpId,
+        credentialId: options?.credentialId
+      });
+    } catch (error) {
+      const { name, message } = error as Error;
+      if (name === "TypeError") {
+        throw new TypeError(message);
+      }
+      throw new DOMException(message, name);
+    }
+    return undefined;
+  };
+  Object.defineProperty(pkc, "__pqSignalHooked", { value: true });
+}
+
 installHook();
+installSignalHook();
+installCredentialList();
