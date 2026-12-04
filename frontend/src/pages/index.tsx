@@ -116,6 +116,16 @@ function pushLog(
   setter((prev) => [entry, ...prev].slice(0, 10));
 }
 
+/**
+ * Demo 首頁：左側是註冊與登入表單，右側是 authenticator 的憑證清單。
+ *
+ * 做什麼：註冊時向 RP 取參數、呼叫 navigator.credentials.create、把結果送回 RP 驗證；登入走
+ * navigator.credentials.get，流程相同。這兩個 WebAuthn API 由攔截層（Python bridge 或 Extension）
+ * 交給後量子 authenticator 處理。右側清單在頁面載入、按 Refresh、註冊或登入完成後重新讀取，並與 RP
+ * 同步：RP 已經不認得的憑證會透過 Signal API 從 authenticator 刪除（Day 11）。
+ * 為什麼放在同一頁：demo 時能同時看到 WebAuthn 儀式的 log 與 authenticator 內部的憑證變化。
+ * 輸入：無（Next.js 頁面）；輸出：整個頁面的 JSX。
+ */
 export default function HomePage() {
   const [registerLog, setRegisterLog] = useState<string[]>([]);
   const [authLog, setAuthLog] = useState<string[]>([]);
@@ -545,6 +555,13 @@ type CredentialCardProps = {
   badgeMode: "register" | "authenticate" | "manual";
 };
 
+/**
+ * 右側的憑證清單卡片：顯示 authenticator 裡這個網站（rpId）的憑證與 Refresh 按鈕。
+ *
+ * 顯示優先順序：讀取失敗（error，例如沒有接上 authenticator）時只顯示錯誤；同步沒有完成
+ * （syncError，例如 RP 沒開）時在清單上方顯示提醒，清單照常顯示（Day 11，T11）。
+ * 輸入：CredentialCardProps（清單、讀取狀態、錯誤、Refresh 回呼、rpId、徽章模式）；輸出：卡片的 JSX。
+ */
 function CredentialCard({
   credentials,
   loading,

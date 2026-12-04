@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { syncCredentials, type BridgeCredential, type SyncDeps } from "./credential-sync";
+import {
+  fetchUnknownCredentialIds,
+  syncCredentials,
+  type BridgeCredential,
+  type SyncDeps,
+} from "./credential-sync";
 
 // Day 11 T10–T11：按 Refresh 時的同步流程（day-11.md 架構背景第 3 點）：
 //   ① 讀 Authenticator 清單 → ② 問 RP 哪些 ID 不認得 → ③ 對不認得的發 signalUnknownCredential
@@ -88,4 +93,28 @@ describe("Day 11 credential sync", () => {
     expect(result.credentials.map((item) => item.id)).toEqual(["A", "B"]);
     expect(result.syncError).toContain("Failed to fetch");
   });
+});
+
+describe("Day 11 審查補強：RP 回傳格式錯誤", () => {
+  // 獨立審查第 2 點：RP 回 200 但 unknownCredentialIds 缺少或不是字串陣列時，
+  // fetchUnknownCredentialIds 必須丟錯，讓 syncCredentials 走「RP 沒有給出答案」的分支（同 T11：不刪、清單照常顯示）。
+  const malformedPayloads: Array<[string, unknown]> = [
+    ["missing", {}],
+    ["not-array", { unknownCredentialIds: "B" }],
+    ["non-string-item", { unknownCredentialIds: ["B", 1] }],
+  ];
+
+  for (const [name, data] of malformedPayloads) {
+    test(`rejects_malformed_rp_response_${name}`, async () => {
+      const originalFetch = globalThis.fetch;
+      // 扮演 RP：HTTP 200、success: true，但 data 格式不對
+      globalThis.fetch = (async () =>
+        new Response(JSON.stringify({ success: true, data }), { status: 200 })) as unknown as typeof fetch;
+      try {
+        await expect(fetchUnknownCredentialIds(["A", "B"])).rejects.toThrow();
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  }
 });

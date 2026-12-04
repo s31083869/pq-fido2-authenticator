@@ -93,12 +93,20 @@ export async function syncCredentials(rpId: string, deps: SyncDeps): Promise<Syn
 /**
  * 呼叫 RP 的 POST /credentials/status，回傳不認得的 ID（rp_server/app.py）。
  *
+ * 回應格式不對（缺少 unknownCredentialIds、不是陣列、含非字串）時丟錯：在 syncCredentials 裡會
+ * 走「RP 沒有給出答案」的分支，不刪任何東西、清單照常顯示（Day 11 獨立審查第 2 點）。
+ *
  * @param credentialIds Authenticator 清單中本站憑證的 ID
  * @returns RP 回答不認得的 ID
+ * @throws Error RP 連不上、回報失敗，或回應格式不對
  */
 export async function fetchUnknownCredentialIds(credentialIds: string[]): Promise<string[]> {
-  const data = await rpFetch<{ unknownCredentialIds: string[] }>("/credentials/status", {
+  const data = await rpFetch<{ unknownCredentialIds?: unknown }>("/credentials/status", {
     credentialIds,
   });
-  return data.unknownCredentialIds;
+  const unknownIds = data?.unknownCredentialIds;
+  if (!Array.isArray(unknownIds) || !unknownIds.every((id) => typeof id === "string")) {
+    throw new Error("RP returned a malformed /credentials/status response");
+  }
+  return unknownIds;
 }
