@@ -45,6 +45,18 @@ class RecordingAuthenticator:
         self.origins.append(origin)
         return {"handled": "get_assertion"}
 
+    def signal_unknown_credential(self, rp_id, credential_id, origin):
+        """代替 Authenticator.signal_unknown_credential()（Day 11）：記下 origin，不刪任何東西。
+
+        參數：
+            rp_id、credential_id：頁面在 signalUnknownCredential 傳入的值，這裡用不到。
+            origin：bridge 算出的 origin，也就是測試要檢查的值。
+
+        回傳：
+            None，和真的實作一樣（§5.1.10：signal 不回報是否刪除）。
+        """
+        self.origins.append(origin)
+
 
 def _call_handler(handler_name: str, page_url: str, payload: dict) -> list:
     """模擬 Playwright 呼叫 binding，回傳 bridge 交給 authenticator 的 origin。
@@ -95,3 +107,23 @@ def test_bridge_derives_origin_from_scheme_host_and_port(handler_name):
     )
 
     assert origins == ["http://localhost:3000"]
+
+
+def test_signal_bridge_uses_real_page_origin_instead_of_claimed_origin():
+    """Day 11 T6：頁面在 https://evil.example 呼叫 __pqSignalUnknownCredential，payload 自稱
+    origin 是 localhost:3000 時，交給 authenticator 的 origin 必須是頁面的真實來源。
+
+    否則惡意網頁只要自稱 localhost，就能通過 rpId 檢查，刪掉使用者在 localhost 的憑證。
+    依據：WebAuthn §5.8.1（origin 由瀏覽器決定）；§5.1.10.1（signal 的 rpId 依呼叫者 origin 檢查）。
+    """
+    payload = {
+        "origin": "http://localhost:3000",
+        "rpId": "localhost",
+        "credentialId": "abc",
+    }
+
+    origins = _call_handler(
+        "_handle_signal_unknown", "https://evil.example/login", payload
+    )
+
+    assert origins == ["https://evil.example"]
