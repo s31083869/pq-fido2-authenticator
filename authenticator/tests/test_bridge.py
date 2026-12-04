@@ -127,3 +127,41 @@ def test_signal_bridge_uses_real_page_origin_instead_of_claimed_origin():
     )
 
     assert origins == ["https://evil.example"]
+
+
+class RaisingAuthenticator:
+    """假的 authenticator：signal_unknown_credential 一律丟出指定的例外（Day 11 審查補強）。"""
+
+    def __init__(self, error: Exception) -> None:
+        # 要模擬的例外，例如 store 內部的程式錯誤或加密檔損毀
+        self.error = error
+
+    def signal_unknown_credential(self, rp_id, credential_id, origin):
+        """模擬 authenticator 在檢查之外的地方出錯。
+
+        參數的意義同 RecordingAuthenticator.signal_unknown_credential()。
+        """
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    "internal_error",
+    [TypeError("bug inside store"), ValueError("corrupted credential file")],
+    ids=["internal-TypeError", "internal-ValueError"],
+)
+def test_signal_bridge_does_not_relabel_internal_errors(internal_error):
+    """Day 11 獨立審查第 3 點：只有規格定義的兩種檢查失敗，才能回報成 TypeError／SecurityError。
+
+    store 內部的 TypeError（程式錯誤）或 ValueError（例如加密檔損毀時的解析錯誤）若被當成
+    「credentialId 不是 base64url」或「rpId 不符」，頁面看到的錯誤種類就是錯的。這類錯誤應原樣丟出，
+    由 Playwright 以一般 Error 交給頁面。依據：WebAuthn L3 §5.1.10.2 只為 base64url 失敗定義 TypeError、
+    §5.1.10.1 只為 rpId 驗證失敗定義 SecurityError。
+    """
+    bridge = PlaywrightBridge(
+        RaisingAuthenticator(internal_error), target_url="http://localhost:3000"
+    )
+    source = {"frame": SimpleNamespace(url="http://localhost:3000/")}
+    payload = {"rpId": "localhost", "credentialId": "abcd"}
+
+    with pytest.raises(type(internal_error)):
+        asyncio.run(bridge._handle_signal_unknown(source, payload))

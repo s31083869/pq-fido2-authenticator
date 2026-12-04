@@ -14,7 +14,7 @@ from playwright.async_api import (
     async_playwright,
 )
 
-from .service import Authenticator, SecurityError
+from .service import Authenticator, InvalidCredentialIdError, SecurityError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -362,25 +362,28 @@ class PlaywrightBridge:
             payload：頁面傳來的 {"rpId", "credentialId"}。
 
         回傳：
-            成功時 None（§5.1.10：不透露是否真的刪除）；檢查失敗時回傳
+            成功時 None（§5.1.10：不透露是否真的刪除）；規格定義的兩種檢查失敗時回傳
             {"error": {"name": "TypeError" 或 "SecurityError", "message": ...}}，
             由注入腳本還原成對應的例外丟給頁面。Playwright binding 丟出的例外到頁面只剩一般 Error，
             分不出種類，所以改用回傳值帶出錯誤名稱。
+            其他例外（例如 store 內部錯誤）不攔截、原樣丟出，避免把內部錯誤誤報成這兩種檢查失敗
+            （Day 11 獨立審查第 3 點）。
         """
         loop = asyncio.get_running_loop()
         origin = _origin_from_url(source["frame"].url)
+        # 頁面可能直接以 null 等非物件呼叫 binding；當成空物件，交給第 1 步回報 TypeError
+        options = payload if isinstance(payload, dict) else {}
         try:
             await loop.run_in_executor(
                 None,
                 self.authenticator.signal_unknown_credential,
-                payload.get("rpId"),
-                payload.get("credentialId"),
+                options.get("rpId"),
+                options.get("credentialId"),
                 origin,
             )
-        except TypeError as exc:
+        except InvalidCredentialIdError as exc:
             return {"error": {"name": "TypeError", "message": str(exc)}}
-        except (SecurityError, ValueError) as exc:
-            # ValueError 來自缺少或無效的 origin（例如 about:blank），同樣視為來源不合法
+        except SecurityError as exc:
             return {"error": {"name": "SecurityError", "message": str(exc)}}
         return None
 

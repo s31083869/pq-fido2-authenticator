@@ -132,3 +132,19 @@ def test_signal_rejects_invalid_base64url(authenticator, bad_id: str) -> None:
         authenticator.signal_unknown_credential("localhost", bad_id, LOCALHOST_ORIGIN)
 
     assert _stored_ids(authenticator) == {credential_a}
+
+
+@pytest.mark.parametrize("origin", [None, "about:blank"], ids=["missing", "opaque"])
+def test_signal_without_usable_origin_is_security_error(authenticator, origin) -> None:
+    """Day 11 獨立審查第 3 點：呼叫者沒有可用的 origin（例如 about:blank 的 frame）時，
+    rpId 無法驗證，屬於 §5.1.10.1 的 SecurityError，且不刪任何東西。
+
+    原本這裡丟的是一般 ValueError，bridge 只好把所有 ValueError 都當成 SecurityError，
+    連加密檔損毀等內部錯誤也被誤報；改由 authenticator 直接丟 SecurityError。
+    """
+    credential_a = _register(authenticator, "localhost", LOCALHOST_ORIGIN)
+
+    with pytest.raises(SecurityError):
+        authenticator.signal_unknown_credential("localhost", credential_a, origin)
+
+    assert _stored_ids(authenticator) == {credential_a}
