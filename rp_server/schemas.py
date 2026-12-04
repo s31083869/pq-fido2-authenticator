@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictStr
 
 
 class RegisterOptionsRequest(BaseModel):
@@ -24,6 +24,16 @@ class AuthenticateOptionsRequest(BaseModel):
 class AuthenticateVerifyRequest(BaseModel):
     username: str
     credential: dict
+
+
+class CredentialStatusRequest(BaseModel):
+    """POST /credentials/status 的請求內容（Day 11）。
+
+    credentialIds：前端從 Authenticator 清單取得的 credential ID（base64url 字串）。
+    StrictStr 不接受數字等非字串；最多 100 個，避免一次查詢大量 ID（day-11.md T1c）。
+    """
+
+    credentialIds: List[StrictStr] = Field(max_length=100)
 
 
 class RPResponse(BaseModel):

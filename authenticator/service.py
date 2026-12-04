@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import secrets
 import sys
 from urllib.parse import urlparse
@@ -38,6 +39,28 @@ from .webauthn import (
 )
 
 LOGGER = logging.getLogger(__name__)
+
+# base64url 字母表（RFC 4648 §5）：A–Z、a–z、0–9、「-」、「_」，不使用「=」填充。
+# 用來在 signalUnknownCredential 第 1 步檢查 credentialId（WebAuthn L3 §5.1.10.2）。
+_BASE64URL_PATTERN = re.compile(r"[A-Za-z0-9_-]*")
+
+
+class SecurityError(Exception):
+    """對應 WebAuthn 的 SecurityError DOMException（Day 11）。
+
+    用於 signalUnknownCredential：rpId 不屬於呼叫者的 origin 時丟出（WebAuthn L3 §5.1.10.1）。
+    bridge 會把它轉成頁面上 name 為 "SecurityError" 的 DOMException。
+    """
+
+
+class InvalidCredentialIdError(TypeError):
+    """signalUnknownCredential 的 credentialId 不是合法的 base64url（WebAuthn L3 §5.1.10.2 第 1 步）。
+
+    繼承 TypeError，因為規格要求這種情況回報 TypeError；另外定義子類別，是為了讓 bridge 只把
+    「這一項檢查失敗」轉成頁面的 TypeError，不把 store 內部程式錯誤造成的 TypeError 也誤報成這個原因
+    （Day 11 獨立審查第 3 點）。
+    """
+
 
 STAGE_LABELS = {"register": "Register", "authn": "Authenticate"}
 EVENT_LABELS = {
@@ -410,6 +433,64 @@ class Authenticator:
                 continue
             if record.rp_id == rp_id:
                 raise CredentialStoreError("Credential creation excluded by RP")
+
+    def signal_unknown_credential(
+        self, rp_id: Optional[str], credential_id: Optional[str], origin: Optional[str]
+    ) -> None:
+        """處理 PublicKeyCredential.signalUnknownCredential()：刪除 RP 已經不認得的憑證（Day 11）。
+
+        依 WebAuthn Level 3 §5.1.10.2 的順序：
+        1. credentialId 不是合法的 base64url → TypeError；
+        2. rpId 必須屬於呼叫者的 origin（§5.1.10.1）→ 否則 SecurityError。本專案沿用
+           make_credential／get_assertion 的規則：rpId 必須等於 origin 的網域；
+        3. unknownCredentialId 動作：只刪除 rpId 相同**而且** credential ID 相同的憑證。
+        第 1、2 步失敗時分別丟出 InvalidCredentialIdError（TypeError 的子類別）與 SecurityError；
+        呼叫者沒有可用的 origin（例如 about:blank 的 frame）也屬於第 2 步的 SecurityError。
+        其他例外（例如加密檔損毀）原樣丟出，不偽裝成這兩種檢查失敗。
+           規格允許刪除或隱藏，使用者 12/4 選擇刪除（day-11.md）。
+        找不到符合的憑證時什麼都不做、也不回報：§5.1.10 規定 signal 不透露操作是否成功，
+        避免網頁藉此探測使用者有哪些憑證。
+
+        參數：
+            rp_id：頁面傳入的 rpId（RP 的網域，例如 "localhost"）。
+            credential_id：頁面傳入的 credential ID（base64url），RP 回答過「不認得」的那張。
+            origin：呼叫者的真實 origin，由 bridge 從 frame 網址取得，不採用頁面自稱的值。
+
+        回傳：
+            None。
+        """
+        # 第 1 步：base64url 檢查。Python 的 urlsafe_b64decode 會默默接受 "+"、"/"，
+        # 所以先比對字母表；長度除以 4 餘 1 無法解碼成整數個 bytes（RFC 4648 §4）
+        if (
+            not isinstance(credential_id, str)
+            or not _BASE64URL_PATTERN.fullmatch(credential_id)
+            or len(credential_id) % 4 == 1
+        ):
+            raise InvalidCredentialIdError(
+                "credentialId is not a valid base64url string"
+            )
+        # 第 2 步：rpId 必須等於呼叫者 origin 的網域，否則任何網站都能刪別站的憑證。
+        # 沒有 origin 或 origin 沒有網域時無法驗證 rpId，同樣是 SecurityError
+        try:
+            origin_host = self._origin_host(self._require_origin(origin))
+        except ValueError as exc:
+            raise SecurityError(str(exc)) from exc
+        if rp_id != origin_host:
+            raise SecurityError(f"rpId mismatch: {rp_id} vs {origin_host}")
+        # 第 3 步：rpId 與 credential ID 都要符合才刪；找不到就安靜結束
+        try:
+            record = self.store.load(credential_id)
+        except CredentialStoreError:
+            return
+        if record.rp_id != rp_id:
+            return
+        # 同時刪掉私鑰（DPAPI 加密檔或 keyring）與索引檔中的那一筆
+        self.store.delete(credential_id)
+        LOGGER.info(
+            "[Authenticator: Signal] Deleted credential %s for rpId %s",
+            _truncate(credential_id),
+            rp_id,
+        )
 
     def list_credentials_metadata(self) -> List[Dict[str, object]]:
         entries: List[Dict[str, object]] = []

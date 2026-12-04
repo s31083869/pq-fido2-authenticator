@@ -7,6 +7,7 @@
 | 依據 | [workflow.md](../workflow.md)、[FALCON_INTEGRATION_HANDOVER.md](docs/FALCON_INTEGRATION_HANDOVER.md)、[CLAUDE.md](../CLAUDE.md)（協作守則） |
 | 工作量 | 每天約 3 小時，共 12 天（Day 1–Day 12） |
 | 日期調整 | 11/16 起整體順延 2 天：Day 1 = 11/16，Day 12 = 11/27。11/19–11/22 沒有進行，Day 5 起再順延 3 天：Day 5 = 11/23，Day 12 = 11/30（下方各 Day 標題保留原訂日期） |
+| 插入 | 12/4 使用者決定插入新的 Day 11（憑證清單與同步），原 Day 11、Day 12 順延為 Day 12、Day 13 |
 | 狀態 | 已確認（第 3 節的設計決策 D1–D6 已於 2026-11-13 確認） |
 
 ---
@@ -146,15 +147,22 @@
 
 **完成標準**：workflow.md F13–F16 的驗收標準都有對應測試。結果：達成；Python 測試由 108 個增為 127 個（KAT 與 Extension 路線整合測試都由 pytest 執行），Extension、前端、WASM KAT 數量不變。
 
-### Day 11｜11/26：F18 文件同步 + F19 安全 backlog
+### Day 11｜12/4（12/4 插入）：憑證清單兩條路線都能顯示，RP 刪除後同步清除
+- [x] Extension 路線提供憑證清單，前端兩條路線都讀得到（詳見 `codex/worklog/day-11.md`）
+- [x] RP 新增 `POST /credentials/status`；Python 與 Extension 實作 WebAuthn Signal API 的 `signalUnknownCredential`；前端按 Refresh 時同步
+
+**完成標準**：在 Drizzle Studio 刪掉帳號後按 Refresh，兩條路線的清單與 Authenticator 資料都只剩 RP 認得的憑證。結果：達成；12/4 使用者手動端到端 P1–P6、X1–X6 通過。
+
+### Day 12｜原 Day 11（11/26）：F18 文件同步 + F19 安全 backlog
 - [ ] 同步 README、交接文件、`codex/REPORTS.md`、`codex/ARCHITECTURE_EXPLAINED.md`、協議導覽 `codex/PROTOCOL-GUIDE.html`（2h）
-- [ ] 檢視安全 backlog，記錄 FN-DSA 相關風險（1h）
+- [ ] 檢視安全 backlog，記錄 FN-DSA 相關風險（1h）（另含 `day-11.md` 待辦 2、3：`/credentials/status` 無登入檢查、Python 清單未依網站過濾）
 - [ ] Day 5 審查留下的 4 項待辦（`day-05.md:164–167`；原訂 Day 10，12/3 使用者決定移到 Day 11）：RP origin 檢查的回歸測試；`import rp_server.app` 會開啟 `rp_server/data/rp.db`；`orderPubKeyCredParams()` 不修改輸入的測試；整合測試是否模擬 user.id 轉換
 - [ ] 決定是否升級 liboqs-python／liboqs（0.14.1 已從 PyPI 索引下架，見 `day-10.md` 待辦 1）
+- [ ] 先前工作紀錄寫「Day 11 文件同步時處理」的待辦，指的都是本日（原 Day 11）：`day-02.md:282、306`、`day-06.md:157、164–166、256–257`、`day-07.md:190、327`
 
 **完成標準**：文件與程式的支援狀態一致。
 
-### Day 12｜11/27：緩衝與收尾
+### Day 13｜原 Day 12（11/27）：緩衝與收尾
 - [ ] 回歸測試：ML-DSA 與 FN-DSA、兩條路線都跑一次（1.5h）
 - [ ] 確認 `main` 上是最終版本，整理成果與報告素材（1.5h）
 

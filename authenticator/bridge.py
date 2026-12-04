@@ -14,7 +14,7 @@ from playwright.async_api import (
     async_playwright,
 )
 
-from .service import Authenticator
+from .service import Authenticator, InvalidCredentialIdError, SecurityError
 
 LOGGER = logging.getLogger(__name__)
 
@@ -168,7 +168,50 @@ INJECT_SCRIPT = r"""
     console.info("[PQ-Authenticator] navigator.credentials hooked");
   };
 
+  // 改寫 PublicKeyCredential.signalUnknownCredential()（WebAuthn L3 §5.1.10.2，Day 11）：
+  // RP 告訴 Authenticator「這張憑證我已經不認得」時，改交給 Python authenticator 刪除私鑰。
+  // 輸入：無（直接修改目前頁面的 PublicKeyCredential）；輸出：無。
+  const wrapSignal = () => {
+    const pkc = window.PublicKeyCredential;
+    // 沒有 WebAuthn API，或這個頁面已經改寫過，就不再處理
+    if (typeof pkc !== "function" || pkc.__pqSignalHooked) {
+      return;
+    }
+    // 保留瀏覽器原本的實作（Chrome 132 起才有），binding 不存在時交回給它
+    const originalSignal =
+      typeof pkc.signalUnknownCredential === "function"
+        ? pkc.signalUnknownCredential.bind(pkc)
+        : null;
+
+    // payload 只帶 rpId 與 credentialId；origin 由 bridge 從呼叫者 frame 的真實網址取得
+    pkc.signalUnknownCredential = async (options) => {
+      if (typeof window.__pqSignalUnknownCredential !== "function") {
+        if (originalSignal) {
+          return originalSignal(options);
+        }
+        throw new DOMException("signalUnknownCredential is not supported", "NotSupportedError");
+      }
+      const result = await window.__pqSignalUnknownCredential({
+        rpId: options?.rpId,
+        credentialId: options?.credentialId,
+      });
+      // bridge 把檢查失敗包成 {error: {name, message}}，在這裡還原成規格規定的例外型別：
+      // credentialId 不是 base64url → TypeError；rpId 不屬於 origin → SecurityError（DOMException）
+      if (result && result.error) {
+        if (result.error.name === "TypeError") {
+          throw new TypeError(result.error.message);
+        }
+        throw new DOMException(result.error.message, result.error.name);
+      }
+      // §5.1.10：signal 不回報是否真的刪除，成功時一律 resolve undefined
+      return undefined;
+    };
+
+    Object.defineProperty(pkc, "__pqSignalHooked", { value: true });
+  };
+
   wrapNavigator();
+  wrapSignal();
 })();
 """
 
@@ -246,6 +289,9 @@ class PlaywrightBridge:
         await context.expose_binding(
             "__pqListCredentials", self._handle_list_credentials
         )
+        await context.expose_binding(
+            "__pqSignalUnknownCredential", self._handle_signal_unknown
+        )
         await context.add_init_script(INJECT_SCRIPT)
         context.on(
             "page", lambda page: asyncio.create_task(self._install_on_page(page))
@@ -301,6 +347,45 @@ class PlaywrightBridge:
         return await loop.run_in_executor(
             None, self.authenticator.get_assertion, options, origin
         )
+
+    async def _handle_signal_unknown(
+        self, source: Dict[str, Any], payload: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """處理頁面的 PublicKeyCredential.signalUnknownCredential()（Day 11），交給 authenticator 刪除。
+
+        origin 的取法和 _handle_make() 相同：取自呼叫者 frame 的真實網址，不採用 payload 裡
+        頁面自稱的 origin。authenticator 依這個 origin 檢查 rpId（WebAuthn L3 §5.1.10.1），
+        若相信頁面自稱的值，惡意網站只要聲稱自己是 localhost，就能刪掉使用者在 localhost 的憑證。
+
+        參數：
+            source：Playwright 附上的呼叫者資訊，"frame" 是發出呼叫的 frame。
+            payload：頁面傳來的 {"rpId", "credentialId"}。
+
+        回傳：
+            成功時 None（§5.1.10：不透露是否真的刪除）；規格定義的兩種檢查失敗時回傳
+            {"error": {"name": "TypeError" 或 "SecurityError", "message": ...}}，
+            由注入腳本還原成對應的例外丟給頁面。Playwright binding 丟出的例外到頁面只剩一般 Error，
+            分不出種類，所以改用回傳值帶出錯誤名稱。
+            其他例外（例如 store 內部錯誤）不攔截、原樣丟出，避免把內部錯誤誤報成這兩種檢查失敗
+            （Day 11 獨立審查第 3 點）。
+        """
+        loop = asyncio.get_running_loop()
+        origin = _origin_from_url(source["frame"].url)
+        # 頁面可能直接以 null 等非物件呼叫 binding；當成空物件，交給第 1 步回報 TypeError
+        options = payload if isinstance(payload, dict) else {}
+        try:
+            await loop.run_in_executor(
+                None,
+                self.authenticator.signal_unknown_credential,
+                options.get("rpId"),
+                options.get("credentialId"),
+                origin,
+            )
+        except InvalidCredentialIdError as exc:
+            return {"error": {"name": "TypeError", "message": str(exc)}}
+        except SecurityError as exc:
+            return {"error": {"name": "SecurityError", "message": str(exc)}}
+        return None
 
     async def _handle_list_credentials(
         self, _source, _payload: Dict[str, Any] | None = None

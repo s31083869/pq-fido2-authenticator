@@ -14,6 +14,12 @@ import { toast } from "sonner";
 import { rpFetch } from "@/lib/api";
 import { ALGORITHM_OPTIONS, orderPubKeyCredParams, type PubKeyCredParam } from "@/lib/algorithms";
 import {
+  AUTHENTICATOR_READY_EVENT,
+  fetchUnknownCredentialIds,
+  syncCredentials,
+  type BridgeListResponse,
+} from "@/lib/credential-sync";
+import {
   base64urlToBuffer,
   binaryStringToBuffer,
   serializeAssertion,
@@ -49,23 +55,16 @@ type AuthenticatorCredential = {
   lastUsed?: number | null;
 };
 
-type BridgeCredential = {
-  id: string;
-  rp_id: string;
-  user_handle: string;
-  decoded_user_handle?: string;
-  last_used?: number;
-};
-
-type BridgeListResponse = {
-  credentials: BridgeCredential[];
-};
-
 declare global {
   interface Window {
     __pqListCredentials?: () => Promise<BridgeListResponse>;
   }
 }
+
+// WebAuthn L3 §5.1.10.2 的 signalUnknownCredential 較新，TypeScript 的 DOM 型別還沒有收錄
+type PublicKeyCredentialWithSignal = typeof PublicKeyCredential & {
+  signalUnknownCredential?: (options: { rpId: string; credentialId: string }) => Promise<void>;
+};
 
 const registerSchema = z.object({
   username: z.string().min(3).max(64),
@@ -117,12 +116,23 @@ function pushLog(
   setter((prev) => [entry, ...prev].slice(0, 10));
 }
 
+/**
+ * Demo 首頁：左側是註冊與登入表單，右側是 authenticator 的憑證清單。
+ *
+ * 做什麼：註冊時向 RP 取參數、呼叫 navigator.credentials.create、把結果送回 RP 驗證；登入走
+ * navigator.credentials.get，流程相同。這兩個 WebAuthn API 由攔截層（Python bridge 或 Extension）
+ * 交給後量子 authenticator 處理。右側清單在頁面載入、按 Refresh、註冊或登入完成後重新讀取，並與 RP
+ * 同步：RP 已經不認得的憑證會透過 Signal API 從 authenticator 刪除（Day 11）。
+ * 為什麼放在同一頁：demo 時能同時看到 WebAuthn 儀式的 log 與 authenticator 內部的憑證變化。
+ * 輸入：無（Next.js 頁面）；輸出：整個頁面的 JSX。
+ */
 export default function HomePage() {
   const [registerLog, setRegisterLog] = useState<string[]>([]);
   const [authLog, setAuthLog] = useState<string[]>([]);
   const [credentials, setCredentials] = useState<AuthenticatorCredential[]>([]);
   const [credentialsLoading, setCredentialsLoading] = useState(true);
   const [credentialError, setCredentialError] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [currentRpId, setCurrentRpId] = useState("");
   const [credentialBadgeMode, setCredentialBadgeMode] = useState<"register" | "authenticate" | "manual">("manual");
   const [activeTab, setActiveTab] = useState("register");
@@ -142,27 +152,48 @@ export default function HomePage() {
     defaultValues: { username: "alice" },
   });
 
+  // 讀取並同步右側的憑證清單（頁面載入、按 Refresh、註冊或登入完成後執行，Day 11）：
+  //   1. 透過 window.__pqListCredentials 讀 Authenticator 清單（Python bridge 或 Extension 都有提供）；
+  //   2. 問 RP 的 /credentials/status 哪些 ID 已經不認得（例如在 Drizzle Studio 刪掉的帳號）；
+  //   3. 對不認得的 ID 呼叫 PublicKeyCredential.signalUnknownCredential（WebAuthn L3 §5.1.10.2），
+  //      由 Authenticator 自己檢查 rpId 後刪除私鑰；
+  //   4. 顯示重新讀到的清單。RP 連不上時不刪任何東西，只顯示同步錯誤（lib/credential-sync.ts）。
+  // 輸入：mode 決定第一張憑證的徽章文字；輸出：無（結果寫進 credentials、credentialError、syncError）。
   const refreshCredentials = useCallback(async (mode: "register" | "authenticate" | "manual" = "manual") => {
     setCredentialsLoading(true);
     setCredentialError(null);
+    setSyncError(null);
     try {
+      // 兩條路線都沒有提供清單函式，代表 Authenticator 沒有接上（沒開 Python bridge，也沒有載入 Extension）
       if (typeof window === "undefined" || typeof window.__pqListCredentials !== "function") {
         throw new Error("Authenticator bridge not connected");
       }
-      const data = await window.__pqListCredentials();
-      const normalized: AuthenticatorCredential[] = data.credentials
+      const listCredentials = window.__pqListCredentials;
+      const host = window.location.hostname;
+      setCurrentRpId(host);
+      const result = await syncCredentials(host, {
+        listCredentials,
+        fetchUnknownIds: fetchUnknownCredentialIds,
+        signalUnknown: async (options) => {
+          const pkc = window.PublicKeyCredential as PublicKeyCredentialWithSignal | undefined;
+          if (typeof pkc?.signalUnknownCredential !== "function") {
+            throw new Error("signalUnknownCredential is not available");
+          }
+          await pkc.signalUnknownCredential(options);
+        },
+      });
+      // 清單依最後使用時間排序；Extension 沒有記錄時間（null），排在最後
+      const normalized: AuthenticatorCredential[] = result.credentials
         .map((credential) => ({
           id: credential.id,
           rpId: credential.rp_id,
           userHandle: credential.user_handle,
-          decodedUserHandle: credential.decoded_user_handle,
+          decodedUserHandle: credential.decoded_user_handle ?? undefined,
           lastUsed: credential.last_used ?? null,
         }))
         .sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0));
-      const host = window.location.hostname;
-      setCurrentRpId(host);
-      const filtered = normalized.filter((credential) => credential.rpId === host);
-      setCredentials(filtered);
+      setCredentials(normalized);
+      setSyncError(result.syncError);
       setCredentialBadgeMode(mode);
     } catch (error) {
       console.error(error);
@@ -174,6 +205,14 @@ export default function HomePage() {
 
   useEffect(() => {
     void refreshCredentials();
+  }, [refreshCredentials]);
+
+  // Extension 的 injected.js 可能比 React 掛載晚執行：第一次讀清單時函式還不存在。
+  // injected.js 掛好 __pqListCredentials 後會發出這個事件，收到就重讀一次（Python bridge 不需要，但無害）
+  useEffect(() => {
+    const onReady = () => void refreshCredentials();
+    window.addEventListener(AUTHENTICATOR_READY_EVENT, onReady);
+    return () => window.removeEventListener(AUTHENTICATOR_READY_EVENT, onReady);
   }, [refreshCredentials]);
 
   // 註冊流程（送出註冊表單時執行）：
@@ -474,6 +513,7 @@ export default function HomePage() {
             credentials={credentials}
             loading={credentialsLoading}
             error={credentialError}
+            syncError={syncError}
             onRefresh={refreshCredentials}
             className="sticky top-6"
             rpId={currentRpId}
@@ -507,16 +547,26 @@ type CredentialCardProps = {
   credentials: AuthenticatorCredential[];
   loading: boolean;
   error: string | null;
+  // 同步沒有完成的原因（例如 RP 沒開）；清單仍照常顯示（Day 11）
+  syncError: string | null;
   onRefresh: () => void;
   className?: string;
   rpId?: string;
   badgeMode: "register" | "authenticate" | "manual";
 };
 
+/**
+ * 右側的憑證清單卡片：顯示 authenticator 裡這個網站（rpId）的憑證與 Refresh 按鈕。
+ *
+ * 顯示優先順序：讀取失敗（error，例如沒有接上 authenticator）時只顯示錯誤；同步沒有完成
+ * （syncError，例如 RP 沒開）時在清單上方顯示提醒，清單照常顯示（Day 11，T11）。
+ * 輸入：CredentialCardProps（清單、讀取狀態、錯誤、Refresh 回呼、rpId、徽章模式）；輸出：卡片的 JSX。
+ */
 function CredentialCard({
   credentials,
   loading,
   error,
+  syncError,
   onRefresh,
   className,
   rpId,
@@ -534,8 +584,9 @@ function CredentialCard({
           <p className="text-sm font-semibold text-[#FB6A23]">Authenticator Credentials</p>
           <p className="text-2xl font-semibold text-slate-900">{credentials.length} stored</p>
           <p className="text-xs text-slate-500">
-            Listed directly from the Python authenticator index for{" "}
-            <span className="font-semibold">{rpId || "this origin"}</span>, ordered by most recent activity.
+            Listed from the authenticator (Python bridge or extension) for{" "}
+            <span className="font-semibold">{rpId || "this origin"}</span>. Refresh removes credentials the RP no
+            longer knows.
           </p>
         </div>
         <Button
@@ -549,6 +600,7 @@ function CredentialCard({
       </div>
 
       <div className="mt-4 max-h-[28rem] overflow-y-auto pr-1">
+        {syncError && !error ? <p className="mb-3 text-sm text-amber-600">{syncError}</p> : null}
         {error ? (
           <p className="text-sm text-red-500">{error}</p>
         ) : loading ? (

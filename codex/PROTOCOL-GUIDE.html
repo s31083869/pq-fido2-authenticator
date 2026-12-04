@@ -1361,7 +1361,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     <li><strong>啟動前端</strong>（另開一個終端機）
       <div class="cmd"><pre><code>cd frontend && bun dev</code></pre><button type="button" class="copy-btn">複製</button></div>
     </li>
-    <li><strong>啟動 authenticator</strong>（再開一個終端機，在根目錄）。它會開一個 Chromium 視窗，在裡面註冊和登入，終端機會印出 RP 與 authenticator 的紀錄。
+    <li><strong>啟動 authenticator</strong>（再開一個終端機，在根目錄）。它會開一個 Chromium 視窗，在裡面註冊和登入，終端機會印出 RP 與 authenticator 的紀錄。頁面右側的憑證清單列出 authenticator 裡這個網站的憑證（Extension 路線也會顯示）；按 Refresh 時，RP 已經不認得的憑證（例如在 Drizzle Studio 刪掉的帳號）會透過 Signal API 從 authenticator 刪除，RP 沒開時則不刪任何東西。
       <div class="cmd"><pre><code>uv run python -m authenticator --url http://localhost:3000</code></pre><button type="button" class="copy-btn">複製</button></div>
     </li>
     <li><strong>跑測試</strong>（在根目錄；Extension 與前端的測試分別在各自的資料夾執行 <code>bun test</code>）
@@ -1435,6 +1435,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <div class="term"><dt>signCount</dt><dd>簽章計數器，每次登入加 1，用來偵測被複製的認證器。</dd></div>
       <div class="term"><dt>AAGUID</dt><dd>認證器型號的 16 bytes 識別碼；本專案全為 0。</dd></div>
       <div class="term"><dt>Attestation format none</dt><dd>不提供認證器廠牌型號的證明；本專案固定使用。</dd></div>
+      <div class="term"><dt>Signal API（signalUnknownCredential）</dt><dd>WebAuthn Level 3 §5.1.10 新增的 API，讓 RP 把憑證的變動告訴 authenticator。<code>PublicKeyCredential.signalUnknownCredential({ rpId, credentialId })</code> 表示「這張憑證 RP 已經不認得」，authenticator 檢查 rpId 屬於呼叫者的 origin 後，刪除或隱藏 rpId 與 ID 都相符的憑證；為了不洩漏使用者有哪些憑證，它不會告訴網頁有沒有刪到。本專案在按 Refresh 時，對 RP 回答不認得的憑證呼叫它，兩條路線都選擇刪除（Day 11）。</dd></div>
     </dl>
   </div>
 
