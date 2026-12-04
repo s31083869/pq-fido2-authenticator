@@ -158,6 +158,7 @@
 - [ ] 檢視安全 backlog，記錄 FN-DSA 相關風險（1h）（另含 `day-11.md` 待辦 2、3：`/credentials/status` 無登入檢查、Python 清單未依網站過濾）
 - [ ] Day 5 審查留下的 4 項待辦（`day-05.md:164–167`；原訂 Day 10，12/3 使用者決定移到 Day 11）：RP origin 檢查的回歸測試；`import rp_server.app` 會開啟 `rp_server/data/rp.db`；`orderPubKeyCredParams()` 不修改輸入的測試；整合測試是否模擬 user.id 轉換
 - [ ] 決定是否升級 liboqs-python／liboqs（0.14.1 已從 PyPI 索引下架，見 `day-10.md` 待辦 1）
+- [ ] 先前工作紀錄寫「Day 11 文件同步時處理」的待辦，指的都是本日（原 Day 11）：`day-02.md:282、306`、`day-06.md:157、164–166、256–257`、`day-07.md:190、327`
 
 **完成標準**：文件與程式的支援狀態一致。
 
