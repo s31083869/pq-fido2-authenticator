@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-04 |
 | 分支 | `day-11`（從 `origin/main` b545b3f 開出） |
-| 狀態 | 開工：測試案例已核准，實作中 |
+| 狀態 | 完工：T1–T12 實作、破壞檢查、獨立審查與審查後修正、手動端到端都已完成 |
 
 ---
 
@@ -92,7 +92,7 @@ WebAuthn Level 3（W3C Recommendation）§5.1.10 新增了 **Signal API**，就�
 
 `content/index.ts` 只是轉送訊息，不需要修改（它把 `action` 原樣轉給 background）。
 
-### 測試案例（待核准）
+### 測試案例（已核准）
 
 | # | 情境 | 預期結果 | 依據 |
 |---|---|---|---|
@@ -126,6 +126,12 @@ T1–T11 對應的函式或端點都還不存在，預期全部紅燈（404、At
 
 1. **Extension `soft-auto` 模式的 UV 旗標**：`extension/src/background/authenticator.ts:346` 的 authData flags 固定是 `0x05`（UP + UV），但 `soft-auto` 模式並沒有做使用者驗證。RP 的 `userVerification` 是 `preferred`，所以不會擋下。12/4 回答使用者問題時發現。
 2. **`/credentials/status` 沒有登入檢查**（今天新增）：任何網頁都能問某個 credential ID 是否存在於 RP。目前只用於本機 demo，列入安全 backlog（新的 Day 12）。
+3. **Python 路線的 `__pqListCredentials` 沒有依網站過濾**（既有行為，獨立審查第 6 點）：Python bridge 把所有 rpId 的憑證交給任何頁面，只靠前端自己過濾；Extension 已限制為呼叫者網域（T7）。列入安全 backlog（新的 Day 12）。
+4. **同步與註冊之間的時間差**（審查第 5 點）：authenticator 已存下私鑰、RP 的 `/register/verify` 尚未寫入 DB 的瞬間若剛好在同步，新憑證會被判定為不認得而刪除。機率很低。
+5. **`CredentialStatusRequest` 沒有限制每個 ID 的長度**（審查第 7 點）：目前只限制最多 100 個 ID。
+6. **注入腳本的錯誤對應沒有自動化測試**（審查第 8 點）：`bridge.py` 的 INJECT_SCRIPT 與 `extension/src/injected/index.ts` 的 `installSignalHook` 把錯誤還原成 TypeError／DOMException，目前只由手動端到端覆蓋。
+7. **`extension/src/background/index.ts:56` 的註解過時**（審查第 9 點）：仍寫「create/get」，實際上 bridge 訊息已有四種 action。
+8. **`onRefresh={refreshCredentials}` 會把滑鼠事件當成 mode 參數傳入**（12/4 實作時發現，既有寫法）：`frontend/src/pages/index.tsx` 的 CredentialCard 呼叫處，徽章判斷只比對字串，目前沒有影響。
 
 ### 對齊紀錄
 
@@ -142,3 +148,80 @@ T1–T11 對應的函式或端點都還不存在，預期全部紅燈（404、At
 | Q3：`https://evil.example` 呼叫 signalUnknownCredential 想刪 localhost 的 A，兩條路線各會怎樣？ | 請 Claude 解釋 | 補充：Python 路線 bridge 取真實 origin，rpId 不符 → SecurityError（T3、T6）；Extension 路線不會注入到該網站，即使偽造訊息也被 sender 檢查擋下（T9）；rpId 不合法時回 SecurityError 不違反「不透露是否刪除」 |
 
 使用者看過說明後回覆「可以，開始做吧」：理解已對齊，**測試案例 T1–T12 核准**。
+
+---
+
+## 完工
+
+### 修改紀錄
+
+| 檔案:行號 | 改了什麼 | 目的 | commit |
+|---|---|---|---|
+| `codex/worklog/day-11.md`、`codex/FN-DSA-PLAN.md` | 開工段落、測試案例、對齊紀錄；計畫插入新的 Day 11，原 Day 11、12 順延 | 測試案例先於實作定案 | `6156d17` |
+| `rp_server/schemas.py:29–38` | `CredentialStatusRequest`：`List[StrictStr]`、最多 100 個 | T1c 輸入檢查 | `8b290af` |
+| `rp_server/services.py:97–127` | `find_unknown_credential_ids()`：credential JOIN user，回傳不認得的 ID | T1、T1b（孤兒憑證算不認得） | `8b290af` |
+| `rp_server/app.py:11、20、28、330–362` | `POST /credentials/status`；格式錯誤回 400 | 前端同步流程第 2 步 | `8b290af` |
+| `rp_server/tests/test_credentials_status.py:1–96`（新增） | T1、T1b、T1c | — | `8b290af` |
+| `authenticator/service.py:8、43–64、437–494` | `SecurityError`、`InvalidCredentialIdError`、`signal_unknown_credential()`：base64url → rpId → 只刪 rpId 與 ID 都相符 | §5.1.10.2（T2–T5） | `4382891`、`a0cb267` |
+| `authenticator/bridge.py:17、171–212、214、292–294、351–389` | 注入腳本改寫 `signalUnknownCredential`；binding `__pqSignalUnknownCredential`，origin 取自 frame；只回報兩種規格錯誤 | T6；審查第 3 點 | `4382891`、`a0cb267` |
+| `authenticator/tests/test_signal_unknown_credential.py:1–150`（新增） | T2–T5；沒有可用 origin 時為 SecurityError | — | `4382891`、`a0cb267` |
+| `authenticator/tests/test_bridge.py:48–59、110–167` | T6；內部 TypeError／ValueError 不被改標成規格錯誤 | — | `4382891`、`a0cb267` |
+| `extension/src/types/messages.ts:94–135、139–140` | `list`、`signalUnknown` 兩種 action 與清單格式 | Extension 路線的訊息契約 | `064518d` |
+| `extension/src/background/store.ts:106–125` | `deleteCredential(rpId, credentialId)`：兩個條件都符合才刪 | §5.1.10.2（T8） | `064518d` |
+| `extension/src/background/bridge-handler.ts:1–20、51–180` | `listForOrigin()`（只列呼叫者網域）、`signalUnknown()`、`handleBridgeRequest` 分派四種 action | T7–T9 | `064518d` |
+| `extension/src/injected/index.ts:8–12、195–246` | `window.__pqListCredentials`、改寫 `signalUnknownCredential`、發出 `pq-authenticator-ready` | 頁面端入口；處理 injected 比 React 晚載入 | `064518d` |
+| `extension/src/background/credential-signals.test.ts:1–187`（新增） | T7–T9 | — | `064518d` |
+| `frontend/src/lib/credential-sync.ts:1–112`（新增） | `syncCredentials()`、`fetchUnknownCredentialIds()`（檢查回應格式） | T10、T11；審查第 2 點 | `365d6ed`、`29c34cc` |
+| `frontend/src/lib/credential-sync.test.ts:1–120`（新增） | T10、T11；RP 回應格式錯誤三種 | — | `365d6ed`、`29c34cc` |
+| `frontend/src/pages/index.tsx:16–21、64–68、119–217、516、550–603` | Refresh 改用同步流程、聽就緒事件、`syncError` 提醒、面板說明改為兩條路線、函式註解 | 使用者 12/4 的需求；審查第 1 點 | `365d6ed`、`29c34cc` |
+| `tests/integration/test_credential_sync.py:1–97`（新增） | T12（真的 liboqs，-49 與 -54） | — | `7b537ff` |
+| `codex/PROTOCOL-GUIDE.html` 第 9 章、第 11 章 | 啟動說明補上憑證清單與同步；名詞表新增「Signal API（signalUnknownCredential）」 | 文件同步 | 完工紀錄 commit |
+
+### 紅燈紀錄（實作前）
+
+| 測試 | 紅燈結果 |
+|---|---|
+| T1–T1c | 6 failed，全部 404（端點不存在） |
+| T2–T5 | collection error：`ImportError`（`SecurityError` 不存在） |
+| T6 | 1 failed：bridge 沒有 `_handle_signal_unknown` |
+| T7–T8 | 7 failed（`list`、`signalUnknown` 未實作） |
+| T9 | **2 個直接通過**：Day 8 的 sender 檢查本來就在所有 action 之前，屬於既有行為已正確 |
+| T10–T11 | error：找不到 `./credential-sync` 模組 |
+| T12 | **寫好即綠燈**（開工文件已預期：依賴的 T1–T5 已完成），改以破壞檢查確認有效 |
+| 審查補強（前端） | 3 failed：格式錯誤的 RP 回應沒有被拒絕 |
+| 審查補強（Python） | 4 failed：內部 TypeError／ValueError 被改標；沒有 origin 時丟的是 ValueError |
+
+T1b 第一次實作後仍失敗，原因在測試準備：用 ORM 的 `session.delete()` 刪 user 時，SQLAlchemy 會先把 `credential.user_id` 設成 NULL 而違反 NOT NULL。改用原始 SQL `DELETE`，和 Drizzle Studio 的行為一致；預期結果沒有改。
+
+T5 的非法輸入採用 `ab+c`、`ab/c`、`abcde`（長度除以 4 餘 1）三種，都有 RFC 4648 依據。空字串依規格可以正常解碼、`=` 填充規格沒有明確規定，所以沒有放進來。
+
+### 破壞檢查
+
+| 測試 | 怎麼改壞 | 結果 |
+|---|---|---|
+| T1b | 拿掉 `find_unknown_credential_ids` 的 JOIN user | T1b 失敗，還原後通過 |
+| T4 | 拿掉 `signal_unknown_credential` 的 `record.rp_id != rp_id` 判斷 | T4 失敗，還原後通過 |
+| T8 | `deleteCredential` 只比對 credential ID | T8「ID 屬於別的 rpId」失敗，還原後通過 |
+| T11 | RP 失敗時改成把全部當成不認得 | T11 失敗，還原後通過 |
+| T12 | 拿掉 `self.store.delete(credential_id)` | T12 失敗，還原後通過 |
+
+### 獨立審查
+
+交給沒看過實作過程的子代理，對照核准的 T1–T12 審查 `6156d17..a0cb267` 之前的 diff：
+
+- **T1–T12 全部「符合」**，沒有測試被改弱。T6 測的方向（頁面在 evil.example、payload 自稱 localhost）比開工文件的描述更危險，驗證的是同一個性質；T10 多驗證「只把本站 ID 送給 RP」。
+- **嚴重問題：無**。兩條路線的 origin 都取自真實呼叫者，rpId 與 ID 都要符合才刪，不可信 sender 讀不到也刪不了，RP 連不上時不刪。
+- **一般問題（已修正）**：第 1 點函式註解（`29c34cc`）；第 2 點 RP 回應格式錯誤時清單消失（`29c34cc`，先寫 3 個紅燈測試）；第 3 點 bridge 錯誤分類太寬（`a0cb267`，先寫 4 個紅燈測試）；第 4 點協議導覽未 commit（本次完工紀錄一起 commit）。
+- **建議（記入待辦 3–7）**：第 5–9 點。
+
+### 手動端到端（12/4，使用者執行，真的 Windows Hello）
+
+| # | 項目 | 結果 |
+|---|---|---|
+| P1–P6 | Python 路線：Playwright 視窗顯示清單 → 註冊兩個帳號 → Drizzle Studio 只刪一個 user → Refresh 後只剩一筆、私鑰檔少一個 → 關掉 RP 時清單不變並出現提醒 → 剩下的帳號仍可登入 | 通過 |
+| X1–X6 | Extension 路線：一般 Chrome 顯示清單 → 註冊兩個帳號 → Drizzle 刪一個 → Refresh 後只剩一筆 → `chrome.storage` 只剩該筆 → 關掉 RP 時清單不變、重啟後可登入 | 通過 |
+
+### 測試數量
+
+Python 由 127 個增為 145 個；Extension 由 71 個增為 80 個；前端由 10 個增為 15 個；WASM KAT 不變。
+
