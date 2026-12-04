@@ -8,6 +8,7 @@ import secrets
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from pydantic import ValidationError
 
 from .challenges import ChallengeCache
 from .config import RPSettings
@@ -16,6 +17,7 @@ from .schemas import (
     AuthenticateOptionsRequest,
     AuthenticateOptionsResponse,
     AuthenticateVerifyRequest,
+    CredentialStatusRequest,
     RegisterOptionsRequest,
     RegisterOptionsResponse,
     RegisterVerifyRequest,
@@ -23,6 +25,7 @@ from .schemas import (
 )
 from .services import (
     ensure_user,
+    find_unknown_credential_ids,
     get_user,
     new_user_handle,
     list_credentials,
@@ -323,6 +326,39 @@ def create_app(settings: RPSettings | None = None) -> Flask:
                 sign_count=credential.sign_count,
             )
         return jsonify(RPResponse(success=True).model_dump())
+
+    @app.post("/credentials/status")
+    def credentials_status():
+        """回答前端：送來的 credential ID 中，哪些 RP 已經不認得（Day 11）。
+
+        前端按 Refresh 時，先讀 Authenticator 的憑證清單，再把 ID 送到這裡；對回傳的每個 ID 呼叫
+        WebAuthn L3 §5.1.10.2 的 signalUnknownCredential，讓 Authenticator 刪除私鑰。
+        只回答「哪些不認得」，不列出資料庫裡的其他 ID（使用者 12/4 的決定，day-11.md）。
+
+        輸入：JSON {"credentialIds": [字串, ...]}，最多 100 個。
+        輸出：200 {"success": true, "data": {"unknownCredentialIds": [...]}}；格式不對時 400。
+        """
+        try:
+            payload = CredentialStatusRequest.model_validate(
+                request.get_json(silent=True) or {}
+            )
+        except ValidationError:
+            return (
+                jsonify(
+                    RPResponse(
+                        success=False,
+                        message="credentialIds must be a list of at most 100 strings",
+                    ).model_dump()
+                ),
+                400,
+            )
+        with db.session() as session:
+            unknown = find_unknown_credential_ids(session, payload.credentialIds)
+        return jsonify(
+            RPResponse(
+                success=True, data={"unknownCredentialIds": unknown}
+            ).model_dump()
+        )
 
     @app.errorhandler(400)
     def handle_bad_request(error):

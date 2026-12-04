@@ -94,6 +94,37 @@ def store_credential(
     return credential
 
 
+def find_unknown_credential_ids(
+    session: Session, credential_ids: List[str]
+) -> List[str]:
+    """找出 RP 已經不認得的 credential ID（Day 11，供 POST /credentials/status 使用）。
+
+    「認得」的定義：credential 表有這個 ID，**而且**它所屬的 user 那一列也還在。
+    SQLite 預設不檢查外鍵（本專案沒有開啟 PRAGMA foreign_keys），在 Drizzle Studio 只刪
+    user 時，credential 會留下成為孤兒；孤兒憑證已無法登入（/authenticate/options 找不到使用者），
+    所以也算不認得。前端會對不認得的 ID 呼叫 WebAuthn L3 §5.1.10.2 的 signalUnknownCredential，
+    請 Authenticator 刪除私鑰。
+
+    參數：
+        session：資料庫 session。
+        credential_ids：前端送來的 credential ID（base64url 字串），來自 Authenticator 的清單。
+
+    回傳：
+        不認得的 ID，保持輸入的順序。
+    """
+    # credential JOIN user：只有 user 也存在的憑證才算認得
+    known = set(
+        session.scalars(
+            select(Credential.id)
+            .join(User, Credential.user_id == User.id)
+            .where(Credential.id.in_(credential_ids))
+        )
+    )
+    return [
+        credential_id for credential_id in credential_ids if credential_id not in known
+    ]
+
+
 def verify_registration_payload(
     payload: dict,
     challenge: str,
