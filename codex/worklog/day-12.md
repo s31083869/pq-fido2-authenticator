@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-06 |
 | 分支 | `day-12`（從 `origin/main` 86dca28 開出） |
-| 狀態 | 完工：實作、獨立審查、回歸端到端（R3 依使用者決定略過）都完成；T9 看 PR 的 CI |
+| 狀態 | 已合併：PR #14 的 4 項 CI 全部通過（含 T9），12/6 由使用者合併進 `main`（merge commit 2c12fd6） |
 
 ---
 
@@ -272,7 +272,7 @@ Windows Hello 的 native host 安裝腳本目前透過 `bun run setup:windows-he
 - T6：`docker compose up --build` 後 `/health` 回 `{"status": "ok"}`，`http://localhost:3000` 回 200。
 - T7：`docker compose run --rm check` 印出「全部通過」：升級前 152 passed，升級後重建映像檔 154 passed，其餘同上。
 - T8：容器建出的 `extension/dist/wasm/pq_bridge.wasm` 與 git 裡的逐 byte 相同（sha256 4dea651c…）。
-- T9：等 PR 的 CI 結果。
+- T9：通過。PR #14 的 CI `docker` 工作（建置映像檔、必跑檢查、啟動 demo，8 分 39 秒）在 GitHub 的 `ubuntu-latest` 上通過；同一次的 Python（4 分 38 秒）、Extension、Frontend 工作也都通過（run 47647591022）。
 - T10：缺 CMake 時結束碼 1，訊息寫出 CMake 與 winget 指令，沒有建立任何檔案；完整執行到暫存資料夾：第一次編譯並安裝 0.16.0、煙霧測試 `liboqs 0.16.0 OK`、結束碼 0；第二次顯示「已經安裝 liboqs 0.16.0，跳過編譯」，2 秒、結束碼 0。
 - T11：通過。
 
