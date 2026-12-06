@@ -19,7 +19,7 @@ FROM python:3.10-slim-bookworm AS liboqs
 
 # 必須和 pyproject.toml 的 liboqs-python 主次版本相同（liboqs-python 在版本不符時會警告），
 # 也和 CI（.github/workflows/ci.yml 的 LIBOQS_VERSION）相同
-ARG LIBOQS_VERSION=0.14.0
+ARG LIBOQS_VERSION=0.16.0
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build gcc libc6-dev libssl-dev \

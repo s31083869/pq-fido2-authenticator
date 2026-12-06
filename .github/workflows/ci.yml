@@ -11,8 +11,8 @@ jobs:
     name: Python（ruff、pytest）
     runs-on: ubuntu-latest
     env:
-      # 和本機一致：liboqs-python 0.14.1 對應的 liboqs 版本是 0.14.0
-      LIBOQS_VERSION: "0.14.0"
+      # 和本機、Docker 一致：liboqs-python 0.16.0.2 對應的原生 liboqs 版本是 0.16.0（主次版本必須相同，T5 檢查）
+      LIBOQS_VERSION: "0.16.0"
     steps:
       - uses: actions/checkout@v4
 
