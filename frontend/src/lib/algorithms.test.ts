@@ -57,4 +57,16 @@ describe("orderPubKeyCredParams", () => {
       /does not offer FN-DSA-512/,
     );
   });
+
+  // Day 12 T4：函式只回傳新陣列，不能修改傳入的 RP 清單。
+  // 為什麼：index.tsx 拿 RP 回傳的 options.pubKeyCredParams 呼叫它；若就地排序，RP 發出的原始清單
+  // 也會被改掉，之後任何讀到它的程式看到的都是被重排過的順序（day-05.md 審查：改成就地排序時沒有測試會失敗）。
+  // 做法：陣列和每一筆都先 Object.freeze，就地修改會直接丟出 TypeError；呼叫後再和事先做好的複本比較。
+  test("does not modify the RP's list", () => {
+    const rpParams = Object.freeze(params(RP_DEFAULT).map((param) => Object.freeze(param)));
+    const before = structuredClone(rpParams);
+
+    expect(() => orderPubKeyCredParams(rpParams, -54)).not.toThrow();
+    expect(rpParams).toEqual(before);
+  });
 });
