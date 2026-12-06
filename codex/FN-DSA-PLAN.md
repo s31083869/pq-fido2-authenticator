@@ -210,7 +210,7 @@
 ## 7. 完成標準（Definition of Done）
 
 - [x] -54 與 -55 在 Python bridge、Chrome Extension 兩條路線都完成註冊 + 登入
-- [x] 既有測試與新增測試全部通過（本機與容器已通過；Day 12 新增的 CI `docker` 工作待 PR 確認）
+- [x] 既有測試與新增測試全部通過（本機、容器與 CI 都通過，含 Day 12 新增的 CI `docker` 工作，PR #14）
 - [x] 官方 KAT 測試納入專案（Python 與 WASM）
 - [x] 文件標明：依 Falcon 第三輪規格實作、-54/-55 為暫定編號、FIPS 206 發布後需遷移
 
