@@ -145,6 +145,7 @@
 | 同步與註冊之間的時間差 | 註冊進行中剛好同步，新憑證可能被誤刪；機率很低 | `day-11.md` 待辦 4 |
 | `CredentialStatusRequest` 沒有限制每個 ID 的長度 | 只限制最多 100 個 ID | `day-11.md` 待辦 5 |
 | 注入腳本的錯誤對應沒有自動化測試 | 只由手動端到端覆蓋 | `day-11.md` 待辦 6 |
+| RP 登入時不檢查 `userHandle` | 只用使用者名稱找使用者、確認 credential 屬於他（`rp_server/services.py:230`），不比對 assertion 回傳的 userHandle（WebAuthn Level 2 §7.2 第 6 步）；所以整合測試也不模擬 user handle 的轉換 | `day-05.md` 待辦；`day-12.md` Q5 |
 | Touch ID 未在 mac 上驗證 | 腳本存在，交接時沒有 mac 可測 | Day 12 |
 
 ## 7. 下一步：FIPS 206 遷移

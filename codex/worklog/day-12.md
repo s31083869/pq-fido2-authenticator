@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-06 |
 | 分支 | `day-12`（從 `origin/main` 86dca28 開出） |
-| 狀態 | 開工：決策已定（Q1–Q7、Docker 混合做法），測試案例 T1–T11 已核准，實作中 |
+| 狀態 | 實作與獨立審查完成；等使用者執行回歸端到端 R1–R5、確認 T3 驗證方式的變更，之後開 PR（T9 看 PR 的 CI） |
 
 ---
 
@@ -188,6 +188,7 @@ Windows Hello 的 native host 安裝腳本目前透過 `bun run setup:windows-he
 
 - （沿用 `day-06.md:157`）Extension 選項的「預設演算法」沒有作用，要刪掉或改文字；今天在交接文件列為已知問題，不改行為。
 - （沿用 `day-05.md`）前端註冊後沒有顯示實際選到的演算法。
+- （Day 12 獨立審查建議）T11 改為逐列比對名稱與 COSE 編號（改測試需使用者同意）；`pyproject.toml` 的 `liboqs-python` 加上 `<0.17` 上限；`setup-windows.ps1` 在 liboqs 已安裝時不要求 CMake／MinGW，並處理 MinGW 不在 `C:\mingw64\bin` 的情況；CI `docker` 工作加 `timeout-minutes`。
 - （沿用 `day-11.md` 待辦 4–7）同步與註冊的時間差、ID 長度限制、注入腳本錯誤對應的自動化測試、過時註解：列入交接文件的已知問題。
 
 ### 對齊紀錄
@@ -206,4 +207,115 @@ Windows Hello 的 native host 安裝腳本目前透過 `bun run setup:windows-he
 
 ## 完工
 
-（實作後補上）
+### 成果摘要
+
+- Day 5 留下的 4 項待辦處理完：origin 檢查的回歸測試（T1、T2）、`import rp_server.app` 不再開資料庫（T3）、`orderPubKeyCredParams()` 不修改輸入的測試（T4）、user handle 轉換的決定（Q5，見下方）。
+- Docker 混合做法：RP、前端、Drizzle Studio、Extension 建置與全部必跑檢查都可以在容器裡執行；主機只需要 Docker Desktop 與 Chrome（T6–T8），CI 新增 `docker` 工作（T9）。
+- Python 端升級為原生 liboqs 0.16.0 + liboqs-python 0.16.0.2，主機、Docker、CI 三處一致，並以測試鎖住主次版本（T5）。
+- Windows 主機的 Python 路線改成一支腳本 `scripts/setup-windows.ps1` 建置（T10）。
+- 文件同步（README、交接文件、架構說明、協議導覽、CLAUDE.md、Decision Log 65–74），並以測試確保 README 與交接文件列出共用表的全部演算法與暫定狀態（T11）。
+- 安全 backlog：新增 008–013 號報告，只記錄、不修補（F19）。
+
+### 修改紀錄
+
+| 檔案:行號範圍 | 改了什麼 | 目的 | commit |
+|---|---|---|---|
+| `codex/worklog/day-12.md` | 開工段落 | 測試案例在實作前定好並由使用者核准 | e03d3f2 |
+| `rp_server/tests/test_registration_verify.py:89–115` | `_register()` 加上 `origin` 參數（預設仍為正確的 origin） | 讓測試能送出別的 origin | 93f8939 |
+| `rp_server/tests/test_registration_verify.py:283–307` | 新增 `test_rejects_registration_from_other_origin` | T1：L2 §7.1 第 9 步，origin 不符回 400、不新增憑證 | 93f8939 |
+| `rp_server/tests/test_authentication_verify.py:27、290–317` | 新增 `test_verify_rejects_assertion_from_other_origin` | T2：L2 §7.2 第 13 步，origin 不符回 400、signCount 不變 | 93f8939 |
+| `rp_server/app.py:378–383` | 刪掉模組層級的 `app = create_app()`，只在 `__main__` 時建立；Flask CLI 會自動找到 `create_app` 工廠 | T3：import 不再開啟 `rp_server/data/rp.db` | 1d5f411 |
+| `rp_server/tests/test_app.py:4、127–172` | 新增 `test_importing_app_module_does_not_open_database`（子行程先替換 `sqlalchemy.create_engine` 再 import） | T3 | 1d5f411 |
+| `frontend/src/lib/algorithms.test.ts:60–71` | 新增「不修改 RP 的清單」測試（`Object.freeze` + `structuredClone` 比對） | T4 | 8b58222 |
+| `docker/Dockerfile:1–83`（新檔） | 兩階段映像檔：第一階段編譯 liboqs，第二階段放 Python 3.10、uv、Bun、Node、依鎖檔安裝的相依套件 | 學弟妹主機不必安裝編譯器與執行環境 | 756a6d1、f4cf815 |
+| `docker-compose.yml:1–72`（新檔） | `rp`（含 healthcheck）、`frontend`；`tools` profile 下的 `studio`、`extension-build`、`check`；連接埠只綁 127.0.0.1 | T6–T8 | 756a6d1 |
+| `docker/check.sh:1–28`（新檔）、`.dockerignore`、`.gitattributes` | 容器內的必跑清單；`*.sh` 固定 LF | T7 | 756a6d1 |
+| `.github/workflows/ci.yml:14–15、118–155` | `docker` 工作（建置、check、啟動與 curl、建置 Extension 並 `cmp` wasm）；`LIBOQS_VERSION` 改 0.16.0 | T9、T5 | 756a6d1、f4cf815 |
+| `codex/SECURITY_REPORTS/008–013*.md`、`README.md:19–30` | 6 份新報告與索引 | F19 | f73e975 |
+| `authenticator/service.py:162–163` | 註解的條號改為 WebAuthn Level 2 §6.3.2 第 7 步 | D5 | 6df6930 |
+| `shared/pq-algorithms.json:2` | description 的 752／1462 出處改為參考實作 `falcon.h` 的 `FALCON_SIG_COMPRESSED_MAXSIZE`（數值不變） | D4 | 6df6930 |
+| `extension/README.md:13–45` | 五種演算法；建置需要整個 repo；WASM 已預先編好 | D2 | 6df6930 |
+| `pyproject.toml:13–14`、`uv.lock` | `liboqs-python>=0.16.0.2`（只升級這個套件） | B1、Q2 | f4cf815 |
+| `shared/tests/test_liboqs_version.py:1–36`（新檔） | 原生 liboqs 主次版本等於決定值 0.16，且等於 liboqs-python 的主次版本 | T5 | f4cf815 |
+| `scripts/setup-windows.ps1:1–182`（新檔） | 檢查 Git／uv／CMake／MinGW（缺少時列出 winget 指令，`-InstallTools` 直接安裝）、編譯並安裝 liboqs 0.16.0（已安裝就跳過）、`uv sync --locked`、Playwright Chromium、Falcon-512 煙霧測試 | T10、Q6 | 418211c |
+| `README.md:1–151` | 改寫：演算法表、兩種 Authenticator、Docker 三步驟、Windows Hello、Drizzle Studio、Python 路線、常見問題、文件導覽 | 今日目標 3 | a2f2ec2 |
+| `codex/docs/FALCON_INTEGRATION_HANDOVER.md:1–172` | 改寫為 8 節：先讀什麼、現況、架構、測試、新增演算法步驟、已知問題、FIPS 206 遷移、參考資料 | F18 | a2f2ec2 |
+| `codex/ARCHITECTURE_EXPLAINED.md` | 過時段落對照現在的程式更新 | D3 | a2f2ec2 |
+| `codex/PROTOCOL-GUIDE.html:1172–1395、1528–1534` | 7.1／7.2 狀態、8.2 目錄、第 9 章改為 Docker、第 10 章現況；名詞表加 Docker、映像檔／容器、Compose、連接埠對應、bind mount／volume、WSL2、MinGW | D3 | a2f2ec2 |
+| `CLAUDE.md:3–17、93–94、116–118` | 交接說明、README 列、`docker compose run --rm check`、環境注意事項改寫（Q3，使用者同意） | Q3 | a2f2ec2 |
+| `codex/REPORTS.md:412–421` | Decision Log 65–74 | 記錄重大決策 | a2f2ec2 |
+| `codex/docs/FALCON_INTEGRATION_HANDOVER.md` 第 6 節 | 已知問題加一列「RP 登入時不檢查 `userHandle`」 | 記錄 Q5 的理由 | 本次完工 commit |
+| `shared/tests/test_docs_match_registry.py:1–52`（新檔） | README 與交接文件都列出共用表的名稱與 COSE 編號，並寫明暫定與 FIPS 206 | T11 | a2f2ec2 |
+| `codex/FN-DSA-PLAN.md` | 合併 Day 12／13、Python 端版本、D4 修訂；勾選 Day 12 與第 7 節完成標準；Day 13 回歸測試待使用者執行 | D8 | 本次完工 commit |
+
+### 紅燈紀錄（實作前）
+
+- T3：子行程印出 `1`（import 時呼叫了一次 `create_engine`），預期 `0` → 失敗。第一版探針改 `Database` 時太晚（`rp_server/__init__.py` 已經 import `.app`），實作前就通過；改成在 import 前替換 `sqlalchemy.create_engine` 後才真正紅燈。
+- T5：升級前 2 個測試都失敗，`assert (0, 14) == (0, 16)`。
+- T11：README 尚未改寫時 3 個失敗（README 缺 FN-DSA 名稱與編號、缺「暫定」與「FIPS 206」）。
+- T1、T2、T4 是既有行為的回歸測試，實作前就通過（開工時已說明），以破壞檢查證明有效。
+
+### 破壞檢查
+
+| 測試 | 怎麼改壞 | 結果 |
+|---|---|---|
+| T1 | 拿掉 `rp_server/services.py` 註冊的 origin 檢查 | 失敗；改回後通過 |
+| T2 | 拿掉登入的 origin 檢查 | 失敗；改回後通過 |
+| T3 | 把 `app = create_app()` 放回 `rp_server/app.py` | 失敗（印出 `1`）；改回後通過 |
+| T4 | `orderPubKeyCredParams()` 改成就地排序 | 失敗；改回後通過 |
+| T5 | `OQS_INSTALL_PATH` 指向備份的 0.14.0（`~/_oqs-0.14.0`） | 2 個都失敗：`(0, 14) == (0, 16)`、`(0, 16) == (0, 14)` |
+| T11 | 從 README 刪掉 FN-DSA-1024 那一列 | 失敗：`README.md 沒有寫到：['FN-DSA-1024（-55）']`；還原後通過 |
+
+### 測試結果
+
+- 主機必跑清單（liboqs 0.16.0）：pytest 154 passed、ruff check／format 通過、Extension 80 pass、前端 16 pass（含 lint、tsc）、KAT 2 pass。
+- T6：`docker compose up --build` 後 `/health` 回 `{"status": "ok"}`，`http://localhost:3000` 回 200。
+- T7：`docker compose run --rm check` 印出「全部通過」：升級前 152 passed，升級後重建映像檔 154 passed，其餘同上。
+- T8：容器建出的 `extension/dist/wasm/pq_bridge.wasm` 與 git 裡的逐 byte 相同（sha256 4dea651c…）。
+- T9：等 PR 的 CI 結果。
+- T10：缺 CMake 時結束碼 1，訊息寫出 CMake 與 winget 指令，沒有建立任何檔案；完整執行到暫存資料夾：第一次編譯並安裝 0.16.0、煙霧測試 `liboqs 0.16.0 OK`、結束碼 0；第二次顯示「已經安裝 liboqs 0.16.0，跳過編譯」，2 秒、結束碼 0。
+- T11：通過。
+
+### 和開工文件的差異
+
+- A1／A2 原訂兩個映像檔（`docker/rp.Dockerfile`、`docker/node.Dockerfile`），實際做成一個 `docker/Dockerfile`，所有服務共用：必跑清單同時需要 Python 與 Bun，一個映像檔比較簡單（Decision Log 68）。另外加入 Node.js 24：Next.js 與 drizzle-kit（better-sqlite3 是 Node 原生模組）需要它。
+- A7 的 CI `docker` 工作比原訂多兩個步驟：`up -d` 後用 curl 檢查 `/health` 與前端（T6）、建置 Extension 後用 `cmp` 比對 wasm（T8）。是加強，不是減弱。
+- D5 只改了 `authenticator/service.py:162–163`：其他寫「§6.3.2 第 2 步」的地方指的是「都不支援時回錯誤」，條號正確；開工段的核准紀錄依 `day-06.md:253` 刻意保留原文，所以工作紀錄不需要改。
+- **T3 的驗證方式改變，尚待使用者確認**（CLAUDE.md「已核准的測試不能被改弱」）：見下一點。預期結果（import 不開資料庫）沒有變，涵蓋範圍更廣（任何 `create_engine` 呼叫都算），但情境的寫法和核准的不同，需要使用者同意後記錄於此。
+- T3 沒有用「暫存資料夾當工作目錄」：DB 路徑是由模組位置算出的絕對路徑，換工作目錄測不到；改成在子行程裡替換 `sqlalchemy.create_engine` 並計算呼叫次數，測的是同一件事（import 時不開資料庫）。
+- 只複製 bun 本體時沒有 `bunx`，Dockerfile 最後補上連結。
+- Drizzle Studio 在容器裡會印出 `?host=0.0.0.0` 的網址，瀏覽器用它連不上；README 註明改開 <https://local.drizzle.studio>。
+- R5 的 `r5-py` 由 Claude 用腳本走真的前端、Playwright bridge 與 Authenticator 註冊（liboqs 0.14.0），只把使用者驗證換成 `NoopVerifier`；`r5-ext` 由使用者在 Chrome 註冊。兩張都是 ML-DSA-65（-49）。
+- 主機的舊 liboqs 備份在 `~/_oqs-0.14.0`，T5 的破壞檢查與必要時回退都用它。
+
+### Q5：整合測試不模擬 user handle 轉換的理由
+
+RP 目前登入時不檢查 `userHandle`（只用 credential ID 找憑證），所以在整合測試裡模擬「authenticator 回傳的 user handle 經過 base64url 轉換」不會多驗證任何 RP 行為；若日後 RP 改為驗證 userHandle（WebAuthn Level 2 §7.2 第 6 步），再補這個測試。已列入交接文件的已知問題。
+
+### 回歸端到端（R0–R5）
+
+由使用者用真的 Windows Hello 執行，結果待補。
+
+| 編號 | 結果 |
+|---|---|
+| R0 | （建議，交接後由學弟妹執行） |
+| R1 | 待執行 |
+| R2 | 待執行 |
+| R3 | 待執行 |
+| R4 | 待執行 |
+| R5 | 待執行（`r5-ext`、`r5-py` 已在 0.14 註冊） |
+
+### 獨立審查
+
+12/6 交給沒有參與實作的子代理，對照 T1–T11、A1–F1 與 CLAUDE.md 審查 diff（含未 commit 的完工段落）。子代理在本機重跑 pytest 154 passed、ruff 通過、前端 16 pass；Docker 的 T6–T8、T10 只讀設定沒有重跑。
+
+結論：T1–T11 都有對應的測試或驗證，預期值來自外部依據；版本五處一致（Dockerfile、CI、setup 腳本、pyproject、uv.lock）；沒有超出範圍的修改。
+
+| 指出的問題 | 處理 |
+|---|---|
+| Day 13 的 R1–R5 還沒執行就要開 PR（CLAUDE.md：該 Day 全部完成才開 PR） | 先請使用者執行 R1–R5，結果記入本紀錄後才開 PR |
+| 計畫第 7 節「測試全部通過」已勾，但 T9 的 CI 尚未執行 | 該項註明「CI 待確認」 |
+| 差異段漏了單一映像檔、Node.js、CI 多的步驟 | 已補進「和開工文件的差異」 |
+| T3 改了驗證方式，沒記使用者是否同意 | 標為待使用者確認 |
+| 狀態列、修改紀錄行號小誤差；D5 範圍說明 | 已修正、已補說明 |
+| 建議：T11 改為逐列比對、`liboqs-python` 加上 `<0.17`、setup 腳本已安裝 liboqs 時不要求編譯工具、CI `docker` 工作加 `timeout-minutes` | 不屬於核准範圍或會改已核准測試，列入待辦清單由使用者決定 |
