@@ -8,6 +8,7 @@
 | 工作量 | 每天約 3 小時，共 12 天（Day 1–Day 12） |
 | 日期調整 | 11/16 起整體順延 2 天：Day 1 = 11/16，Day 12 = 11/27。11/19–11/22 沒有進行，Day 5 起再順延 3 天：Day 5 = 11/23，Day 12 = 11/30（下方各 Day 標題保留原訂日期） |
 | 插入 | 12/4 使用者決定插入新的 Day 11（憑證清單與同步），原 Day 11、Day 12 順延為 Day 12、Day 13 |
+| 合併 | 12/6 使用者決定 Day 12、Day 13 在同一個分支 `day-12`、同一個 PR 完成（`codex/worklog/day-12.md` Q1） |
 | 狀態 | 已確認（第 3 節的設計決策 D1–D6 已於 2026-11-13 確認） |
 
 ---
@@ -44,7 +45,7 @@
 | 簽章格式 | `Falcon-512` 為不補滿格式（規格書 3.11.6，與官方 KAT 相同）；`Falcon-padded-512` 為補滿格式（規格書 3.11.3）。兩者金鑰相同，可互相驗證 |
 | COSE 編號 | -54/-55 是 draft-ietf-cose-falcon-04 **申請中**的編號，IANA 尚未分配，屬暫定 |
 | COSE_Key 結構 | 沿用 `{1: 7 (AKP), 3: alg, -1: 公鑰}`，不需改結構 |
-| Python 端 liboqs | 原生 liboqs 0.14.0（`C:\Users\user\_oqs`）+ liboqs-python 0.14.1，已內建 Falcon |
+| Python 端 liboqs | 原生 liboqs 0.14.0（`C:\Users\user\_oqs`）+ liboqs-python 0.14.1，已內建 Falcon（**12/6 Day 12 升級為 0.16.0 + 0.16.0.2**，見 D4 修訂） |
 | WASM 端 liboqs | 原始碼在 `extension/.deps`，版本為 `main` @ 33815beb（0.15.0 之後），目前只編譯 ML-DSA |
 | 既有測試基準 | Python 14 個、Extension 11 個、Frontend 4 個，全部通過 |
 
@@ -58,6 +59,7 @@
 | D2 | 使用 liboqs `Falcon-512` / `Falcon-1024`（不補滿格式） | 交接文件既定，且與官方 KAT 格式相同；改用 padded 版也符合規格 |
 | D3 | 建立共用演算法表 `shared/pq-algorithms.json`，Python 與 TypeScript 讀同一份；C bridge 用測試檢查一致性 | 避免 mapping 分散在各層，以後切換到 FIPS 206 只改一個地方 |
 | D4 | WASM 端的 liboqs 固定在目前的 commit 33815beb，不再追 `main`；Python 端維持 0.14.0 | 避免重建時 ML-DSA 行為改變；兩端的 Falcon 程式碼相同 |
+| D4 修訂（12/6） | WASM 端仍固定 33815beb；Python 端（主機、Docker、CI）升級為原生 liboqs 0.16.0 + liboqs-python 0.16.0.2 | 0.14.1 已被上游撤下；0.14→0.16 的 Falcon 程式碼只差 malloc→calloc，ML-DSA 換成 mldsa-native，升級前後官方 KAT 與舊憑證都相容（`day-12.md` 架構背景 3；Decision Log） |
 | D5 | Extension 在開發時允許 `http://localhost:3000` | Yubico demo 不宣告 FN-DSA，只能用本機 RP 做端到端測試 |
 | D6 | RP 預設宣告順序為 `[-49, -48, -50, -54, -55]` | 維持 ML-DSA 優先，既有行為不變；測試時可改設定只留 FN-DSA |
 
@@ -153,18 +155,18 @@
 
 **完成標準**：在 Drizzle Studio 刪掉帳號後按 Refresh，兩條路線的清單與 Authenticator 資料都只剩 RP 認得的憑證。結果：達成；12/4 使用者手動端到端 P1–P6、X1–X6 通過。
 
-### Day 12｜原 Day 11（11/26）：F18 文件同步 + F19 安全 backlog
-- [ ] 同步 README、交接文件、`codex/REPORTS.md`、`codex/ARCHITECTURE_EXPLAINED.md`、協議導覽 `codex/PROTOCOL-GUIDE.html`（2h）
-- [ ] 檢視安全 backlog，記錄 FN-DSA 相關風險（1h）（另含 `day-11.md` 待辦 2、3：`/credentials/status` 無登入檢查、Python 清單未依網站過濾）
-- [ ] Day 5 審查留下的 4 項待辦（`day-05.md:164–167`；原訂 Day 10，12/3 使用者決定移到 Day 11）：RP origin 檢查的回歸測試；`import rp_server.app` 會開啟 `rp_server/data/rp.db`；`orderPubKeyCredParams()` 不修改輸入的測試；整合測試是否模擬 user.id 轉換
-- [ ] 決定是否升級 liboqs-python／liboqs（0.14.1 已從 PyPI 索引下架，見 `day-10.md` 待辦 1）
-- [ ] 先前工作紀錄寫「Day 11 文件同步時處理」的待辦，指的都是本日（原 Day 11）：`day-02.md:282、306`、`day-06.md:157、164–166、256–257`、`day-07.md:190、327`
+### Day 12｜原 Day 11（11/26，實際 12/6）：F18 文件同步 + F19 安全 backlog（已完成，詳見 `codex/worklog/day-12.md`）
+- [x] 同步 README、交接文件、`codex/REPORTS.md`、`codex/ARCHITECTURE_EXPLAINED.md`、協議導覽 `codex/PROTOCOL-GUIDE.html`（2h）
+- [x] 檢視安全 backlog，記錄 FN-DSA 相關風險（1h）（另含 `day-11.md` 待辦 2、3：`/credentials/status` 無登入檢查、Python 清單未依網站過濾）
+- [x] Day 5 審查留下的 4 項待辦（`day-05.md:164–167`；原訂 Day 10，12/3 使用者決定移到 Day 11）：RP origin 檢查的回歸測試；`import rp_server.app` 會開啟 `rp_server/data/rp.db`；`orderPubKeyCredParams()` 不修改輸入的測試；整合測試是否模擬 user.id 轉換
+- [x] 決定是否升級 liboqs-python／liboqs（0.14.1 已從 PyPI 索引下架，見 `day-10.md` 待辦 1）
+- [x] 先前工作紀錄寫「Day 11 文件同步時處理」的待辦，指的都是本日（原 Day 11）：`day-02.md:282、306`、`day-06.md:157、164–166、256–257`、`day-07.md:190、327`
 
 **完成標準**：文件與程式的支援狀態一致。
 
-### Day 13｜原 Day 12（11/27）：緩衝與收尾
-- [ ] 回歸測試：ML-DSA 與 FN-DSA、兩條路線都跑一次（1.5h）
-- [ ] 確認 `main` 上是最終版本，整理成果與報告素材（1.5h）
+### Day 13｜原 Day 12（11/27，實際 12/6，與 Day 12 同一個 PR）：緩衝與收尾
+- [x] 回歸測試：ML-DSA 與 FN-DSA、兩條路線都跑一次（1.5h）（`day-12.md` R1、R2、R4、R5 由使用者以真的 Windows Hello 執行並回報正常；R3 依使用者決定略過）
+- [ ] 確認 `main` 上是最終版本，整理成果與報告素材（1.5h）（PR 合併後由使用者確認；交接文件 `codex/docs/FALCON_INTEGRATION_HANDOVER.md` 已整理現況）
 
 > 若某天進度落後就整體順延。以 2027 年 3 月前的期限來看，仍有充足緩衝。
 
@@ -207,10 +209,10 @@
 
 ## 7. 完成標準（Definition of Done）
 
-- [ ] -54 與 -55 在 Python bridge、Chrome Extension 兩條路線都完成註冊 + 登入
-- [ ] 既有測試與新增測試全部通過
-- [ ] 官方 KAT 測試納入專案（Python 與 WASM）
-- [ ] 文件標明：依 Falcon 第三輪規格實作、-54/-55 為暫定編號、FIPS 206 發布後需遷移
+- [x] -54 與 -55 在 Python bridge、Chrome Extension 兩條路線都完成註冊 + 登入
+- [x] 既有測試與新增測試全部通過（本機與容器已通過；Day 12 新增的 CI `docker` 工作待 PR 確認）
+- [x] 官方 KAT 測試納入專案（Python 與 WASM）
+- [x] 文件標明：依 Falcon 第三輪規格實作、-54/-55 為暫定編號、FIPS 206 發布後需遷移
 
 ---
 

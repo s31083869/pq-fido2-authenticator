@@ -10,7 +10,8 @@ dependencies = [
     "flask>=3.1.2",
     "flask-cors>=6.0.1",
     "keyring>=25.6.0",
-    "liboqs-python>=0.14.1",
+    # 主次版本必須和原生 liboqs 相同（目前 0.16.0）；Day 12 由 0.14.1 升級（0.14.1 已被上游撤下，Decision Log 第 69 條）
+    "liboqs-python>=0.16.0.2",
     "playwright>=1.55.0",
     "pydantic>=2.12.4",
     "pydantic-settings>=2.11.0",

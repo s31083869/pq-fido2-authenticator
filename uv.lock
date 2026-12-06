@@ -468,13 +468,14 @@ wheels = [
 
 [[package]]
 name = "liboqs-python"
-version = "0.14.1"
+version = "0.16.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
+sdist = { url = "https://files.pythonhosted.org/packages/b2/a3/74ca4fa326657c4f60ddffe26489f5c9ddb197706537d6facbe7853cd25c/liboqs_python-0.16.0.2.tar.gz", hash = "sha256:7ab4dee5f84536417a8d0ff0c37238ef440ce22cd8f62d3236370320894c92e7", size = 81988, upload-time = "2026-10-28T17:24:33.632Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/84/7d/3d160a3100d7e0293dfe20ddb96ef69c512445bef1b8c08d9447d6085294/liboqs_python-0.14.1-py3-none-any.whl", hash = "sha256:e3c81e632d02122dda3734edc4ba83bd457eefa3fdb266d33ea908a77a17642f", size = 15695, upload-time = "2025-09-02T00:17:50.721Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/6f/5376e65bec5a2f58384ab3cba5af8e2fa89a048701de97858e636ca6ecbf/liboqs_python-0.16.0.2-py3-none-any.whl", hash = "sha256:8e80da56cd409600a8366c5cf5099acd08eea4c031e4af225b63ba0c53433d76", size = 21258, upload-time = "2026-10-28T17:24:31.941Z" },
 ]
 
 [[package]]
@@ -651,7 +652,7 @@ requires-dist = [
     { name = "flask", specifier = ">=3.1.2" },
     { name = "flask-cors", specifier = ">=6.0.1" },
     { name = "keyring", specifier = ">=25.6.0" },
-    { name = "liboqs-python", specifier = ">=0.14.1" },
+    { name = "liboqs-python", specifier = ">=0.16.0.2" },
     { name = "playwright", specifier = ">=1.55.0" },
     { name = "pydantic", specifier = ">=2.12.4" },
     { name = "pydantic-settings", specifier = ">=2.11.0" },

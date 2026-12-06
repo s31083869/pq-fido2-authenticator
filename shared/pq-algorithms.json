@@ -1,5 +1,5 @@
 {
-  "description": "共用演算法表：COSE 演算法編號與 liboqs 名稱、金鑰與簽章大小的唯一資料來源（決策 D3）。RP、authenticator、Extension、WASM bridge 都從這裡讀，不再各自寫死。大小單位為 bytes。signatureLengthFixed 為 false 時，signatureBytes 是上限而不是固定長度。status：standard 表示 COSE 編號已由 IANA 正式分配，provisional 表示仍是 IETF 草案申請中的暫定編號。依據：ML-DSA 為 RFC 9964、FIPS 204 Table 2；FN-DSA 為 draft-ietf-cose-falcon-04、Falcon 第三輪規格 v1.2 第 3.11 節、liboqs docs/algorithms/sig/falcon.yml。",
+  "description": "共用演算法表：COSE 演算法編號與 liboqs 名稱、金鑰與簽章大小的唯一資料來源（決策 D3）。RP、authenticator、Extension、WASM bridge 都從這裡讀，不再各自寫死。大小單位為 bytes。signatureLengthFixed 為 false 時，signatureBytes 是上限而不是固定長度。status：standard 表示 COSE 編號已由 IANA 正式分配，provisional 表示仍是 IETF 草案申請中的暫定編號。依據：ML-DSA 為 RFC 9964、FIPS 204 Table 2；FN-DSA 為 draft-ietf-cose-falcon-04（COSE 編號）、Falcon 第三輪規格 v1.2 第 3.11 節（公鑰與私鑰大小）；不補滿格式的簽章上限 752／1462 來自參考實作 falcon.h 的 FALCON_SIG_COMPRESSED_MAXSIZE，與 liboqs docs/algorithms/sig/falcon.yml 一致。",
   "algorithms": [
     {
       "label": "ML-DSA-44",

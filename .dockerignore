@@ -1,0 +1,17 @@
+# 建置映像檔時不送進 Docker 的檔案（Day 12）。
+# 映像檔只需要 pyproject.toml、uv.lock 與三個 package.json／bun.lock；程式碼在執行時由 docker-compose.yml 掛載。
+# 排除第三方與自動產生的資料夾（體積大，也不該進映像檔），以及使用者的資料檔。
+.git
+.venv
+**/node_modules
+**/__pycache__
+.pytest_cache
+.ruff_cache
+extension/emsdk
+extension/.deps
+extension/.native-host
+extension/dist
+frontend/.next
+rp_server/data
+authenticator/data
+codex/repomix

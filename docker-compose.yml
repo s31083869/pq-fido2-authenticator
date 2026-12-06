@@ -1,0 +1,72 @@
+# Docker 混合做法（Day 12）：伺服器與測試放進容器，Chrome Extension 留在主機的 Chrome。
+#
+#   docker compose up --build               啟動 RP（:5005）與前端（:3000）
+#   docker compose run --rm extension-build 建置 Extension，輸出到主機的 extension/dist
+#   docker compose run --rm check           在容器裡跑全部必跑檢查
+#   docker compose up studio                Drizzle Studio（選用），瀏覽器開 https://local.drizzle.studio
+#
+# 連接埠只綁在 127.0.0.1：demo 只給本機瀏覽器使用，不讓同網段的其他電腦連進來。
+# 連接埠請不要改：WebAuthn 的 origin 由瀏覽器網址決定，RP 只接受 http://localhost:3000，
+# Extension 也只信任這個來源（Day 8）；改成別的連接埠，註冊與登入都會失敗。
+
+name: pq-fido2
+
+# 所有服務共用同一個映像檔與掛載方式
+x-dev: &dev
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+  image: pq-fido2-dev:latest
+  volumes:
+    # 整個 repo 掛到 /app：改了程式不必重建映像檔；rp_server/data/rp.db 也因此和主機共用
+    - .:/app
+    # 下面四個匿名 volume 蓋住主機的同名資料夾，改用映像檔裡為 Linux 安裝的版本
+    - /app/frontend/node_modules
+    - /app/frontend/.next
+    - /app/extension/node_modules
+    - /app/drizzle/node_modules
+
+services:
+  rp:
+    <<: *dev
+    # --host 0.0.0.0：讓容器外（主機的瀏覽器）連得到；--debug：改了 Python 程式會自動重新載入
+    command: uv run --locked flask --app rp_server.app run --host 0.0.0.0 --port 5005 --debug
+    ports:
+      - "127.0.0.1:5005:5005"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5005/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    <<: *dev
+    working_dir: /app/frontend
+    command: bun run dev --hostname 0.0.0.0 --port 3000
+    environment:
+      # 掛載自 Windows 的資料夾收不到檔案變更通知，改用輪詢偵測，存檔後頁面才會自動更新
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      rp:
+        condition: service_healthy
+
+  studio:
+    <<: *dev
+    profiles: ["tools"]
+    working_dir: /app/drizzle
+    command: bunx drizzle-kit studio --host 0.0.0.0 --port 4983
+    ports:
+      - "127.0.0.1:4983:4983"
+
+  extension-build:
+    <<: *dev
+    profiles: ["tools"]
+    working_dir: /app/extension
+    command: bun run build
+
+  check:
+    <<: *dev
+    profiles: ["tools"]
+    command: bash docker/check.sh

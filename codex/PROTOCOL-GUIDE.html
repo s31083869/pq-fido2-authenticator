@@ -1169,7 +1169,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <tr><td>FIPS 203</td><td>ML-KEM（Kyber）</td><td>金鑰交換</td><td>2024-08-13 發布 <span class="pill off">本專案不使用</span></td></tr>
       <tr><td>FIPS 204</td><td>ML-DSA（CRYSTALS-Dilithium）</td><td>數位簽章</td><td>2024-08-13 發布 <span class="pill done">已實作</span></td></tr>
       <tr><td>FIPS 205</td><td>SLH-DSA（SPHINCS+）</td><td>數位簽章</td><td>2024-08-13 發布 <span class="pill off">本專案不使用</span></td></tr>
-      <tr><td>FIPS 206</td><td>FN-DSA（Falcon）</td><td>數位簽章</td><td>尚未發布 <span class="pill wip">實作中</span></td></tr>
+      <tr><td>FIPS 206</td><td>FN-DSA（Falcon）</td><td>數位簽章</td><td>尚未發布 <span class="pill done">依第三輪規格完成，正式版發布後需遷移</span></td></tr>
     </tbody>
   </table></div>
 
@@ -1182,8 +1182,8 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <tr><td>ML-DSA-44</td><td class="num">-48</td><td class="num">2</td><td class="num">1,312</td><td class="num">2,420</td><td><span class="pill done">已完成</span></td></tr>
       <tr><td>ML-DSA-65</td><td class="num">-49</td><td class="num">3</td><td class="num">1,952</td><td class="num">3,309</td><td><span class="pill done">已完成（RP 預設優先）</span></td></tr>
       <tr><td>ML-DSA-87</td><td class="num">-50</td><td class="num">5</td><td class="num">2,592</td><td class="num">4,627</td><td><span class="pill done">已完成</span></td></tr>
-      <tr><td>FN-DSA-512</td><td class="num">-54（暫定）</td><td class="num">1</td><td class="num">897</td><td class="num">平均約 655（上限 752）</td><td><span class="pill wip">Python 路線完成，Extension 實作中</span></td></tr>
-      <tr><td>FN-DSA-1024</td><td class="num">-55（暫定）</td><td class="num">5</td><td class="num">1,793</td><td class="num">平均約 1,271（上限 1,462）</td><td><span class="pill wip">Python 路線完成，Extension 實作中</span></td></tr>
+      <tr><td>FN-DSA-512</td><td class="num">-54（暫定）</td><td class="num">1</td><td class="num">897</td><td class="num">平均約 655（上限 752）</td><td><span class="pill done">已完成（兩條路線）</span></td></tr>
+      <tr><td>FN-DSA-1024</td><td class="num">-55（暫定）</td><td class="num">5</td><td class="num">1,793</td><td class="num">平均約 1,271（上限 1,462）</td><td><span class="pill done">已完成（兩條路線）</span></td></tr>
     </tbody>
   </table></div>
   <p class="muted">單位為 bytes。NIST 等級 1、2、3、5 分別代表：破解它至少和「破解 AES-128」「找出 SHA-256 碰撞」「破解 AES-192」「破解 AES-256」一樣困難。</p>
@@ -1339,7 +1339,9 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
         <li><span class="path">codex/FN-DSA-PLAN.md</span><span>FN-DSA 每日實作計畫</span></li>
         <li><span class="path">codex/worklog/</span><span>每天的工作紀錄</span></li>
         <li><span class="path">codex/REPORTS.md</span><span>決策紀錄</span></li>
-        <li><span class="path">codex/docs/FALCON_INTEGRATION_HANDOVER.md</span><span>FN-DSA 交接文件</span></li>
+        <li><span class="path">codex/docs/FALCON_INTEGRATION_HANDOVER.md</span><span>交接文件：現況、已知問題、FIPS 206 遷移步驟</span></li>
+        <li><span class="path">docker/、docker-compose.yml</span><span>Docker 建置：RP、前端、測試跑在容器裡（Day 12）</span></li>
+        <li><span class="path">scripts/setup-windows.ps1</span><span>在 Windows 主機上建置 Python 路線（編譯 liboqs）</span></li>
         <li><span class="path">codex/SECURITY_REPORTS/</span><span>安全審查報告</span></li>
       </ul>
     </div>
@@ -1349,23 +1351,24 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
 <!-- ============ 9 ============ -->
 <section id="quickstart">
   <div class="ch-head"><span class="ch-num">9</span><h2>動手跑一次</h2></div>
-  <div class="prose"><p>照順序在專案根目錄開幾個終端機執行。第一次執行時，如果電腦裡找不到 liboqs 的原生函式庫，liboqs-python 會自動下載並編譯（需要 git 和 cmake），要多等幾分鐘。</p></div>
+  <div class="prose"><p>最簡單的方式是 Docker：RP 與前端跑在容器裡，Extension 跑在你自己的 Chrome。主機只需要 Docker Desktop 與 Chrome，不必安裝 Python、liboqs 或 bun。詳細步驟與常見問題見根目錄的 <code>README.md</code>。</p></div>
   <ol class="cmds">
-    <li><strong>安裝依賴</strong>
-      <div class="cmd"><pre><code>uv sync</code></pre><button type="button" class="copy-btn">複製</button></div>
-      <div class="cmd"><pre><code>cd frontend && bun install</code></pre><button type="button" class="copy-btn">複製</button></div>
+    <li><strong>啟動 RP 與前端</strong>（在專案根目錄；第一次會建置映像檔並編譯 liboqs，要等幾分鐘）
+      <div class="cmd"><pre><code>docker compose up --build</code></pre><button type="button" class="copy-btn">複製</button></div>
     </li>
-    <li><strong>啟動 RP Server</strong>（在根目錄；第一次會自動建立資料庫）
-      <div class="cmd"><pre><code>uv run flask --app rp_server.app run --port 5005 --debug</code></pre><button type="button" class="copy-btn">複製</button></div>
+    <li><strong>建置 Extension</strong>（另開一個終端機），完成後到 <code>chrome://extensions</code> 開啟開發人員模式，載入 <code>extension/dist</code>
+      <div class="cmd"><pre><code>docker compose run --rm extension-build</code></pre><button type="button" class="copy-btn">複製</button></div>
     </li>
-    <li><strong>啟動前端</strong>（另開一個終端機）
-      <div class="cmd"><pre><code>cd frontend && bun dev</code></pre><button type="button" class="copy-btn">複製</button></div>
+    <li><strong>開始使用</strong>：開 <code>http://localhost:3000</code>，選演算法、輸入帳號，按 Register 與 Authenticate。頁面右側的憑證清單列出 authenticator 裡這個網站的憑證；按 Refresh 時，RP 已經不認得的憑證（例如在 Drizzle Studio 刪掉的帳號）會透過 Signal API 從 authenticator 刪除，RP 沒開時則不刪任何東西。要用 Windows Hello，照 README 安裝 native host 後，把 Extension 設定頁的 UV mode 改成 <code>native-windows-hello</code>。</li>
+    <li><strong>查看資料庫</strong>（選用），瀏覽器開 <code>https://local.drizzle.studio</code>
+      <div class="cmd"><pre><code>docker compose up studio</code></pre><button type="button" class="copy-btn">複製</button></div>
     </li>
-    <li><strong>啟動 authenticator</strong>（再開一個終端機，在根目錄）。它會開一個 Chromium 視窗，在裡面註冊和登入，終端機會印出 RP 與 authenticator 的紀錄。頁面右側的憑證清單列出 authenticator 裡這個網站的憑證（Extension 路線也會顯示）；按 Refresh 時，RP 已經不認得的憑證（例如在 Drizzle Studio 刪掉的帳號）會透過 Signal API 從 authenticator 刪除，RP 沒開時則不刪任何東西。
+    <li><strong>跑測試</strong>：在容器裡跑完全部必跑檢查
+      <div class="cmd"><pre><code>docker compose run --rm check</code></pre><button type="button" class="copy-btn">複製</button></div>
+    </li>
+    <li><strong>Python 路線</strong>（選用，在主機上）：先建置一次，再啟動 Python authenticator。它會開一個 Chromium 視窗，註冊與登入時跳出 Windows Hello；RP 與前端可以沿用上面的容器
+      <div class="cmd"><pre><code>powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1</code></pre><button type="button" class="copy-btn">複製</button></div>
       <div class="cmd"><pre><code>uv run python -m authenticator --url http://localhost:3000</code></pre><button type="button" class="copy-btn">複製</button></div>
-    </li>
-    <li><strong>跑測試</strong>（在根目錄；Extension 與前端的測試分別在各自的資料夾執行 <code>bun test</code>）
-      <div class="cmd"><pre><code>uv run pytest</code></pre><button type="button" class="copy-btn">複製</button></div>
     </li>
   </ol>
 </section>
@@ -1376,11 +1379,11 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
   <div class="two-col">
     <div class="card">
       <h3>已完成</h3>
-      <p>ML-DSA-44/65/87 的註冊與登入，Python bridge 路線都能用；Extension 路線在 Day 7 之前只有 ML-DSA-44 能用（WASM 預設 64 KB 的堆疊不夠 ML-DSA-65／87 產生金鑰，Day 7 加大到 1 MB 後修正）；支援 Windows Hello 與 Touch ID 使用者驗證；測試共有 Python 127 個（含跨元件的整合測試 <code>tests/integration/</code> 與 native liboqs 的 KAT）、Extension 71 個、WASM 版 KAT 2 個（<code>tests/kat/</code>，各 100 筆）、前端 10 個。Day 1 另外修正了 5 個驗章與安全問題，見 <code>codex/worklog/day-01.md</code>。Day 2 建立共用演算法表 <code>shared/pq-algorithms.json</code>，RP 與 Python authenticator 的演算法對照都改從這份表讀取。Day 3 起 RP 宣告並接受 FN-DSA（-54/-55），註冊時也會檢查公鑰的 kty 與長度。Day 4 補上 Python authenticator 選用 FN-DSA 的測試，註冊時改為先檢查演算法、再做使用者驗證。Day 5 加入 authenticator ↔ RP 的整合測試，前端選單加入 FN-DSA，並改為只在 RP 的清單內重排；FN-DSA-512、FN-DSA-1024 已用真的 Windows Hello 跑通 Python bridge 路線的註冊與登入。Day 6 Extension 的支援清單、型別與金鑰／簽章大小改從共用表讀取並加入 FN-DSA，會依 RP 的清單選用 -54/-55；FN-DSA 簽章長度不固定，原封不動回傳。Day 7 WASM 編進 Falcon-512／1024：bun 測試直接載入真的 <code>pq_bridge.wasm</code>；WASM 產生的簽章交給 RP 的 Python liboqs 驗章成功（兩份分別編譯的實作互相驗證）；WASM 版 Falcon 與官方第三輪 KAT 各 100 筆逐 byte 一致。Day 8 Extension 開放本機 RP <code>http://localhost:3000</code>（manifest 與 background 的信任清單 <code>TRUSTED_ORIGINS</code> 都只多這一個 origin），background 也改用 Chrome 提供的 sender origin，不再採用頁面自稱的 origin，避免本機頁面冒充 demo.yubico.com。Day 9 在真的 Chrome 載入 Extension，用真的 Windows Hello 對本機 RP 跑通 FN-DSA-512、FN-DSA-1024 的註冊與登入（Extension 路線）：Extension 的 <code>chrome.storage</code> 與 RP 的資料庫記錄的演算法與 credential ID 一致，<code>localhost:3001</code> 也確認不會被攔截。Day 10 補齊 F13–F16 的測試：Python authenticator／RP 用的 native liboqs 也和官方 Falcon KAT 各 100 筆逐 byte 一致；Extension 路線的註冊與登入改由 pytest 驅動真的 Extension authenticator 與 WASM，對真的 RP 自動化測試（五種演算法，含 DB 與 <code>chrome.storage</code> 的演算法）；FN-DSA 簽章或 authData 被竄改時，RP 一律拒絕。</p>
+      <p>ML-DSA-44/65/87 的註冊與登入，Python bridge 路線都能用；Extension 路線在 Day 7 之前只有 ML-DSA-44 能用（WASM 預設 64 KB 的堆疊不夠 ML-DSA-65／87 產生金鑰，Day 7 加大到 1 MB 後修正）；支援 Windows Hello 與 Touch ID 使用者驗證；測試共有 Python 127 個（含跨元件的整合測試 <code>tests/integration/</code> 與 native liboqs 的 KAT）、Extension 71 個、WASM 版 KAT 2 個（<code>tests/kat/</code>，各 100 筆）、前端 10 個。Day 1 另外修正了 5 個驗章與安全問題，見 <code>codex/worklog/day-01.md</code>。Day 2 建立共用演算法表 <code>shared/pq-algorithms.json</code>，RP 與 Python authenticator 的演算法對照都改從這份表讀取。Day 3 起 RP 宣告並接受 FN-DSA（-54/-55），註冊時也會檢查公鑰的 kty 與長度。Day 4 補上 Python authenticator 選用 FN-DSA 的測試，註冊時改為先檢查演算法、再做使用者驗證。Day 5 加入 authenticator ↔ RP 的整合測試，前端選單加入 FN-DSA，並改為只在 RP 的清單內重排；FN-DSA-512、FN-DSA-1024 已用真的 Windows Hello 跑通 Python bridge 路線的註冊與登入。Day 6 Extension 的支援清單、型別與金鑰／簽章大小改從共用表讀取並加入 FN-DSA，會依 RP 的清單選用 -54/-55；FN-DSA 簽章長度不固定，原封不動回傳。Day 7 WASM 編進 Falcon-512／1024：bun 測試直接載入真的 <code>pq_bridge.wasm</code>；WASM 產生的簽章交給 RP 的 Python liboqs 驗章成功（兩份分別編譯的實作互相驗證）；WASM 版 Falcon 與官方第三輪 KAT 各 100 筆逐 byte 一致。Day 8 Extension 開放本機 RP <code>http://localhost:3000</code>（manifest 與 background 的信任清單 <code>TRUSTED_ORIGINS</code> 都只多這一個 origin），background 也改用 Chrome 提供的 sender origin，不再採用頁面自稱的 origin，避免本機頁面冒充 demo.yubico.com。Day 9 在真的 Chrome 載入 Extension，用真的 Windows Hello 對本機 RP 跑通 FN-DSA-512、FN-DSA-1024 的註冊與登入（Extension 路線）：Extension 的 <code>chrome.storage</code> 與 RP 的資料庫記錄的演算法與 credential ID 一致，<code>localhost:3001</code> 也確認不會被攔截。Day 10 補齊 F13–F16 的測試：Python authenticator／RP 用的 native liboqs 也和官方 Falcon KAT 各 100 筆逐 byte 一致；Extension 路線的註冊與登入改由 pytest 驅動真的 Extension authenticator 與 WASM，對真的 RP 自動化測試（五種演算法，含 DB 與 <code>chrome.storage</code> 的演算法）；FN-DSA 簽章或 authData 被竄改時，RP 一律拒絕。Day 11 讓兩條路線的前端都看得到憑證清單，並在 RP 刪除帳號後，用 WebAuthn Signal API 的 <code>signalUnknownCredential</code> 同步刪除 authenticator 裡的憑證。Day 12 把 RP、前端與全部測試放進 Docker（主機只要 Docker Desktop 與 Chrome），Python 端的 liboqs 升級到 0.16.0（liboqs-python 0.16.0.2；0.14.1 已被上游撤下，升級前後官方 KAT 與舊憑證都相容），並同步文件、記錄安全 backlog（<code>codex/SECURITY_REPORTS/</code> 008–013）。</p>
     </div>
     <div class="card">
-      <h3>進行中</h3>
-      <p>FN-DSA-512 與 FN-DSA-1024 的整合，依照 12 天的計畫進行，詳見 <code>codex/FN-DSA-PLAN.md</code>，每天的細節記在 <code>codex/worklog/</code>。Python bridge 與 Extension 兩條路線的 FN-DSA 端到端都已完成；接下來 Day 10 補強測試（F13–F16）。</p>
+      <h3>交接（2026-12）</h3>
+      <p>FN-DSA 整合計畫（<code>codex/FN-DSA-PLAN.md</code>）在 Day 12 完成，交接給學弟妹；每天的細節記在 <code>codex/worklog/</code>。接下來最主要的工作是 FIPS 206 發布後的遷移，步驟見 <code>codex/docs/FALCON_INTEGRATION_HANDOVER.md</code> 第 7 節。</p>
     </div>
   </div>
   <div class="prose"><h3>已知限制</h3></div>
@@ -1389,7 +1392,7 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
     <li>RP 尚未檢查 signCount 是否遞增。</li>
     <li>attestation 固定為 <code>none</code>，不證明 authenticator 的廠牌型號。</li>
     <li>Extension 只在 demo.yubico.com 與 localhost:3000 啟用；localhost 僅供開發與展示，發佈前要從 manifest 與 <code>TRUSTED_ORIGINS</code> 拿掉。</li>
-    <li>前端的「憑證清單」區塊只有 Python bridge 路線能用（靠它注入的 <code>__pqListCredentials</code>）；Extension 路線開啟前端時，這一塊會顯示 <code>Authenticator bridge not connected</code>，註冊與登入不受影響。</li>
+    <li>Extension 的 <code>soft-auto</code> 模式沒有做使用者驗證，卻在 authData 回報 UV；Python 路線的憑證清單沒有依網站過濾（安全報告 009、010）。</li>
     <li>liboqs 官方說明它供研究與原型使用，不建議用在正式環境。</li>
     <li>FIPS 206 尚未發布，FN-DSA 的實作與 COSE 編號之後可能需要更新。</li>
   </ul>
@@ -1522,6 +1525,13 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <div class="term"><dt>CI</dt><dd>持續整合：每次提交或開 PR 時，自動在另一台機器上執行測試。</dd></div>
       <div class="term"><dt>整合測試</dt><dd>把兩個以上的元件接在一起測，例如把 authenticator 真正的輸出直接交給 RP 驗證，抓「各自都對、接起來卻不對」的問題；本專案放在 <code>tests/integration/</code>。</dd></div>
       <div class="term"><dt>端到端測試（E2E）</dt><dd>用真的瀏覽器、真的 Windows Hello，從頁面操作走完整條流程；本專案由使用者照清單親手執行。</dd></div>
+      <div class="term"><dt>Docker</dt><dd>把程式和它需要的工具打包在一起執行的工具，在每台電腦上的執行環境都一樣。本專案用它跑 RP、前端與測試，學弟妹的主機就不必自己編譯 liboqs（Day 12）。</dd></div>
+      <div class="term"><dt>映像檔（image）／容器（container）</dt><dd>映像檔是打包好的執行環境（本專案由 <code>docker/Dockerfile</code> 建置，內含 Python、uv、bun、Node.js 與編譯好的 liboqs）；容器是用映像檔啟動的一個執行中的環境，它是 Linux，所以叫不到主機的 Windows Hello。</dd></div>
+      <div class="term"><dt>Docker Compose</dt><dd>用一個設定檔（<code>docker-compose.yml</code>）描述多個容器、連接埠與資料夾掛載，一行 <code>docker compose up</code> 全部啟動。</dd></div>
+      <div class="term"><dt>連接埠對應（port mapping）</dt><dd>把主機的連接埠接到容器裡，例如 <code>127.0.0.1:3000:3000</code>。瀏覽器開的是主機的 <code>localhost:3000</code>，所以 WebAuthn 的 origin 仍是 <code>http://localhost:3000</code>；改成別的連接埠會讓 origin 檢查失敗。</dd></div>
+      <div class="term"><dt>掛載（bind mount）／volume</dt><dd>bind mount 把主機的資料夾直接接進容器（本專案把整個 repo 接到 <code>/app</code>，改了程式不必重建映像檔）；volume 是 Docker 自己管理的儲存空間，本專案用它放容器專用的 <code>node_modules</code>。</dd></div>
+      <div class="term"><dt>WSL2</dt><dd>Windows 內建的 Linux 子系統，Docker Desktop 在 Windows 上靠它執行 Linux 容器。</dd></div>
+      <div class="term"><dt>MinGW</dt><dd>Windows 上的 gcc 編譯器套件；<code>scripts/setup-windows.ps1</code> 用它編譯原生 liboqs，不需要安裝 Visual Studio。</dd></div>
     </dl>
   </div>
 </section>

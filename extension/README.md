@@ -10,15 +10,17 @@ and routes both flows to a software authenticator backed by `liboqs` wasm.
 ## Scope
 
 1. Target RP: `https://demo.yubico.com/*`, plus the local RP `http://localhost:3000/*` (development and demo only, Day 8 / D5; remove it from `public/manifest.json` and `src/background/trusted-origins.ts` before any release)
-2. Algorithms: `ML-DSA-44/65/87` (`COSE -48/-49/-50`)
+2. Algorithms: `ML-DSA-44/65/87` (`COSE -48/-49/-50`) and `FN-DSA-512/1024` (`COSE -54/-55`, provisional IDs; Falcon Round 3 spec v1.2 via liboqs `Falcon-512/1024`, not FIPS 206). The list comes from the shared registry `../shared/pq-algorithms.json` (`src/lib/algorithms.ts` imports it), so **building the extension needs the whole repository**, not just this folder.
 3. Attestation format: `none`
 4. Runtime mode: wasm-only (no mock signer path)
 
 ## Prerequisites
 
+> 中文：只想建置與載入 Extension 的話，用專案根目錄的 `docker compose run --rm extension-build` 即可（見根目錄 README），不需要下面的工具。`public/wasm/pq_bridge.wasm` 已經編好放在 git 裡。
+
 1. Bun `>= 1.2`
-2. Emscripten toolchain (`emcc`, `emcmake`)
-3. CMake + Git
+2. Only to rebuild the wasm: Emscripten toolchain (`emcc`, `emcmake`; 5.0.7 reproduces the committed `pq_bridge.wasm` byte for byte), CMake, Git, and `mingw32-make` on Windows (run the scripts in Git Bash)
+3. Only to rebuild the wasm: liboqs is pinned to commit `33815beb` (decision D4, `scripts/setup-liboqs-emscripten.sh`)
 4. (Optional for Touch ID UV) macOS + Xcode Command Line Tools
 5. (Optional for Windows Hello UV) Windows Hello configured on Windows
 
@@ -31,7 +33,7 @@ bun install
 
 ## Setup and Build
 
-Recommended first-time setup:
+The committed `public/wasm/pq_bridge.wasm` is enough for normal use; skip to "Build extension bundle". Only when you change `wasm/pq_bridge.c` or the liboqs version, rebuild the wasm:
 
 ```bash
 bun run setup
@@ -40,7 +42,7 @@ bun run setup
 `setup` does:
 
 1. clone/update local `liboqs` source into `.deps/`
-2. compile minimal `liboqs.a` with Emscripten
+2. compile minimal `liboqs.a` with Emscripten (ML-DSA-44/65/87 and Falcon-512/1024 only)
 3. build `public/wasm/pq_bridge.wasm`
 
 Build extension bundle:

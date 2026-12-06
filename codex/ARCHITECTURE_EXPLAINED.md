@@ -3,6 +3,8 @@
 ## 概述
 這是一個後量子密碼學 (Post-Quantum Cryptography) FIDO2 認證器實現，包含 Python 後端服務、Playwright 測試橋接和 TypeScript 瀏覽器擴展。
 
+> **2026-12-06（Day 12）更新說明**：本文件最初寫於 2026-05，當時只支援 ML-DSA。Day 12 更新了演算法、儲存、測試與啟動方式等已過時的段落；其餘段落（Playwright Bridge 的運作細節、日誌解析）仍是當時的描述。現況與交接重點以 [交接文件](docs/FALCON_INTEGRATION_HANDOVER.md) 為準，如何執行見根目錄 [README](../README.md)。
+
 ---
 
 ## 1️⃣ 核心架構流程圖
@@ -20,7 +22,7 @@ Playwright Bridge (JavaScript 注入腳本)
   ✓ __pqListCredentials
          ↓
 Python Authenticator Service
-  ✓ 生成 ML-DSA 密鑰對
+  ✓ 生成 ML-DSA／FN-DSA 密鑰對（原生 liboqs）
   ✓ 簽署斷言
   ✓ 存儲憑證
          ↓
@@ -121,12 +123,17 @@ extension/
 ├── src/background/
 │   ├── authenticator.ts      ← 核心認證器邏輯
 │   ├── pq-signer.ts          ← 簽署實現
+│   ├── liboqs-wasm-bridge.ts ← 載入 pq_bridge.wasm、呼叫 C 匯出函式
 │   ├── liboqs-wasm-signer.ts ← WASM 密碼原語
+│   ├── trusted-origins.ts    ← 信任的網站（demo.yubico.com、localhost:3000），使用 Chrome 提供的 sender origin
+│   ├── bridge-handler.ts     ← 前端清單與 Signal API（Day 11）
 │   ├── store.ts              ← Chrome Storage 封裝
-│   ├── authenticator.test.ts ← 單元測試
-│   └── store.test.ts         ← 存儲測試
+│   └── *.test.ts             ← 單元測試
+├── src/lib/algorithms.ts     ← 直接 import 共用演算法表 shared/pq-algorithms.json
+├── wasm/pq_bridge.c          ← C bridge：COSE 編號 → liboqs 名稱
 ├── public/
-│   └── manifest.json         ← Extension 宣言
+│   ├── manifest.json         ← Extension 宣言
+│   └── wasm/pq_bridge.wasm   ← 編好的 WASM 版 liboqs（進 git）
 └── src/options/              ← 設置頁面 UI
 ```
 
@@ -153,7 +160,7 @@ listCredentials(): Promise<PublicKeyCredentialDescriptor[]>
 ```
 1. RP Server 發送挑戰 (Challenge)
 2. Extension 接收 credential creation options
-3. 生成 ML-DSA-44/65/87 密鑰對
+3. 生成 ML-DSA-44/65/87 或 FN-DSA-512/1024 密鑰對（WASM 版 liboqs）
 4. 簽署認證數據
 5. 返回認證器證明對象給 RP
 6. RP 驗證簽署
@@ -169,7 +176,7 @@ bun test
 ```
 
 **測試內容**（[authenticator.test.ts](extension/src/background/authenticator.test.ts)）：
-- ✅ 算法選擇（支持 ML-DSA-44、-65、-87）
+- ✅ 算法選擇（支持 ML-DSA-44／65／87、FN-DSA-512／1024）
 - ✅ 簽名計數單調遞增
 - ✅ 認證標記驗證 (UP + UV + AT)
 - ✅ RP ID 驗證
@@ -321,20 +328,26 @@ Skipping user verification: NoopVerifier in use
 ## 6️⃣ 關鍵算法支持
 
 ### 後量子算法
-| COSE 算法 ID | 算法名稱 | 優先級 |
-|-------------|---------|--------|
-| `-48` | ML-DSA-44 | 推薦（最快） |
-| `-49` | ML-DSA-65 | 中等 |
-| `-50` | ML-DSA-87 | 最安全 |
 
-**選擇邏輯** ([service.py#L235-L240](authenticator/service.py#L235-L240))：
+唯一的資料來源是 [shared/pq-algorithms.json](../shared/pq-algorithms.json)（決策 D3），RP、Python Authenticator、Extension 都從這份表讀。
+
+| COSE 算法 ID | 算法名稱 | liboqs 名稱 | 狀態 |
+|-------------|---------|------------|------|
+| `-48` | ML-DSA-44 | `ML-DSA-44` | 正式（FIPS 204、RFC 9964） |
+| `-49` | ML-DSA-65 | `ML-DSA-65` | 正式 |
+| `-50` | ML-DSA-87 | `ML-DSA-87` | 正式 |
+| `-54` | FN-DSA-512 | `Falcon-512` | 暫定（Falcon 第三輪規格 v1.2，不是 FIPS 206） |
+| `-55` | FN-DSA-1024 | `Falcon-1024` | 暫定 |
+
+RP 預設宣告的順序是 `[-49, -48, -50, -54, -55]`（`rp_server/config.py` 的 `hosted_algorithms`，決策 D6）。
+
+**選擇邏輯**（[authenticator/service.py](../authenticator/service.py) 的 `_select_algorithm`）：依 RP 清單的順序，選第一個在共用表裡的演算法；都不支援時拋出 `ValueError`，而且這一步在使用者驗證之前（WebAuthn §6.3.2 第 2 步；選第一個依 Level 2 第 7 步）。
 ```python
-def _select_algorithm(self, pub_key_params: List) -> int:
-    # 選擇第一個支持的 PQ 算法
-    for param in pub_key_params:
-        if param['alg'] in COSE_ALG_TO_OQS:
-            return param['alg']
-    raise NotSupportedError("No PQ algorithm offered")
+def _select_algorithm(params: List) -> int:
+    for param in params:
+        if param.alg in COSE_ALG_TO_OQS:
+            return param.alg
+    raise ValueError("No supported algorithm from pubKeyCredParams")
 ```
 
 ---
@@ -343,7 +356,7 @@ def _select_algorithm(self, pub_key_params: List) -> int:
 
 ### 憑證存儲位置
 - **Python**：[authenticator/data/credential_index.json](authenticator/data/credential_index.json)
-- **Extension**：Chrome `chrome.storage.local`（加密）
+- **Extension**：Chrome `chrome.storage.local`（**未加密**，見安全報告 001）
 
 ### 存儲的數據
 ```json
@@ -363,22 +376,13 @@ def _select_algorithm(self, pub_key_params: List) -> int:
 
 ## 8️⃣ 測試體系結構
 
-### 現狀
-✅ **已實現**：
-- [authenticator/tests/](authenticator/tests/) — Python 單元測試
-- [extension/src/background/*.test.ts](extension/src/background/) — TypeScript 單元測試（Bun）
-
-❌ **未實現**：
-- 端對端 (E2E) Playwright 測試
-- 集成測試（RP Server + Authenticator）
-
-### 計劃中的 E2E 測試
-根據 [codex/plan.md](codex/plan.md)，E2E 測試應該：
-1. 啟動前端 (Next.js)
-2. 啟動 RP Server (Flask)
-3. 啟動 Playwright Bridge
-4. 執行完整的註冊/登入流程
-5. 驗證端到端工作
+### 現狀（2026-12）
+- `authenticator/tests/`、`rp_server/tests/`、`shared/tests/` — Python 單元測試（pytest）
+- `extension/src/**/*.test.ts`、`frontend/src/**/*.test.ts` — TypeScript 單元測試（Bun）
+- `tests/integration/` — 跨元件整合測試：Authenticator ↔ RP 完整註冊與登入、Extension 路線、WASM ↔ Python 交叉驗章、刪帳號後同步
+- `tests/kat/` — Falcon 第三輪官方 KAT（WASM 版與原生版）
+- 一行跑完全部：`docker compose run --rm check`
+- 端到端（真的 Windows Hello）由人手動執行，清單見 `codex/worklog/` 各 Day 的紀錄
 
 ---
 
@@ -389,26 +393,25 @@ def _select_algorithm(self, pub_key_params: List) -> int:
 # Python 級別
 LOGLEVEL=DEBUG python -m authenticator --url http://localhost:3000
 
-# RP Server 級別
-export FLASK_ENV=development
-python -m rp_server.app
+# RP Server 級別（--debug 會印出詳細錯誤並在改程式後自動重新載入）
+uv run flask --app rp_server.app run --port 5005 --debug
 ```
 
 ### 常見問題
 
 **Q：為什麼看到 "NoopVerifier"？**
-A：您在非 macOS 平台運行。這是正常的，允許在開發時跳過生物識別驗證。
+A：目前的平台沒有可用的 Touch ID／Windows Hello，或是自動化測試刻意使用它（自動化測試一律用 `NoopVerifier`）。
 
 **Q：憑證存儲在哪裡？**
 A：Python 服務: `authenticator/data/credential_index.json`；Extension: `chrome://extensions/` → Storage
 
 **Q：如何修改支持的算法？**
-A：編輯 [authenticator/config.py](authenticator/config.py) 的 `SUPPORTED_ALGORITHMS`
+A：編輯共用演算法表 [shared/pq-algorithms.json](../shared/pq-algorithms.json)；RP 要不要對外宣告由 `rp_server/config.py` 的 `hosted_algorithms` 決定。完整步驟見交接文件第 5 節
 
 **Q：extension 和 Playwright Bridge 有什麼區別？**
 A：
-- **Extension**：獨立的瀏覽器擴展，可以從擴展商店安裝
-- **Playwright Bridge**：用於本地測試/演示的 Python 實現
+- **Extension**：成品與 demo，簽章用 WASM 版 liboqs，主機不需要安裝 liboqs（目前以「載入未封裝項目」安裝）
+- **Playwright Bridge**：開發與測試工具，簽章用主機的原生 liboqs
 
 ---
 
@@ -425,5 +428,5 @@ A：
 
 ---
 
-**最後更新**：2026-05-20  
-**版本**：1.0 - 完整架構文檔
+**最後更新**：2026-12-06（Day 12：演算法、儲存、測試、啟動方式）  
+**初版**：2026-05-20
