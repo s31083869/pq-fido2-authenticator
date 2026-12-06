@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -123,3 +124,49 @@ def test_authenticate_options_returns_existing_user_credentials(tmp_path: Path) 
     assert payload["data"]["allowCredentials"] == [
         {"id": "credential-id", "type": "public-key", "transports": ["internal"]}
     ]
+
+
+# 在子行程執行的程式：在 import rp_server 之前，先把 sqlalchemy.create_engine 換成替身，
+# 記下每次被要求連線的資料庫網址，實際只給一個記憶體資料庫（sqlite://），不碰任何檔案；
+# 再 import rp_server.app，最後印出被要求連線的網址數量。
+# 必須在 import rp_server 之前替換：rp_server/__init__.py 會 import .app，
+# 所以 import 套件裡任何一個模組都會先執行 app.py；database.py 用
+# from sqlalchemy import create_engine 取得函式，替換要早於這一行才有效。
+# 用替身而不是真的連線：實作前（紅燈）真的連線會開啟 rp_server/data/rp.db，也就是使用者的資料檔。
+_IMPORT_PROBE = """
+import sqlalchemy
+
+real_create_engine = sqlalchemy.create_engine
+requested_urls = []
+
+
+def recording_create_engine(url, *args, **kwargs):
+    requested_urls.append(str(url))
+    return real_create_engine("sqlite://", *args, **kwargs)
+
+
+sqlalchemy.create_engine = recording_create_engine
+import rp_server.app  # noqa: E402,F401
+
+print(len(requested_urls))
+"""
+
+
+def test_importing_app_module_does_not_open_database() -> None:
+    """Day 12 T3：只 import rp_server.app，不應該連線到任何資料庫（不開啟任何 rp.db）。
+
+    為什麼：模組層的 app = create_app() 會在 import 時用預設設定開啟 rp_server/data/rp.db 並建表，
+    所以任何 import 這個模組的測試或工具都會碰到使用者的資料檔（day-05.md 審查待辦；
+    CLAUDE.md「不動使用者的資料檔」）。app 應該只在真的要啟動伺服器時才建立。
+    在子行程執行：同一個 pytest 程序裡，其他測試早就 import 過 rp_server.app，無法重新觀察。
+    輸出：子行程印出被要求連線的資料庫網址數量，預期為 0。
+    """
+    result = subprocess.run(
+        [sys.executable, "-c", _IMPORT_PROBE],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert result.stdout.strip().splitlines()[-1] == "0"

@@ -375,7 +375,9 @@ def create_app(settings: RPSettings | None = None) -> Flask:
     return app
 
 
-app = create_app()
-
+# 不在模組層建立 app：import 本模組（包括 rp_server/__init__.py 的 import）時若直接 create_app()，
+# 就會以預設設定開啟 rp_server/data/rp.db 並建表，測試與工具都會碰到使用者的資料檔（Day 12 T3）。
+# `flask --app rp_server.app run` 在模組裡找不到 app 變數時，會自動呼叫 create_app() 這個工廠函式，
+# 所以啟動方式不變；直接執行 `python -m rp_server.app` 時才在這裡建立。
 if __name__ == "__main__":
-    app.run(debug=True)
+    create_app().run(debug=True)
