@@ -115,3 +115,41 @@ jobs:
 
       - name: tsc
         run: bunx tsc --noEmit
+
+  # Day 12（Docker 混合做法）：在乾淨的機器上照 README 的 Docker 步驟做一次，證明學弟妹照著做就能跑起來。
+  # 和上面三個工作檢查的內容相同，差別在於這裡全部在 docker/Dockerfile 的映像檔裡執行（T6–T9）。
+  docker:
+    name: Docker（建置映像檔、必跑檢查、啟動 demo）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 映像檔內含編譯好的原生 liboqs，第一次建置需要幾分鐘
+      - name: 建置映像檔
+        run: docker compose build
+
+      # T7：容器內跑完 CLAUDE.md 的必跑清單
+      - name: 必跑檢查（容器內）
+        run: docker compose run --rm check
+
+      # T6：RP 與前端啟動後，從主機連得到。前端第一次開頁面要先編譯，所以重試等待
+      - name: 啟動 RP 與前端並確認可以連線
+        run: |
+          docker compose up -d
+          curl --retry 60 --retry-delay 2 --retry-all-errors -fsS http://localhost:5005/health
+          curl --retry 60 --retry-delay 2 --retry-all-errors -fsS -o /dev/null http://localhost:3000
+
+      # T8：Extension 建置到主機的 extension/dist，裡面的 wasm 必須和 git 裡的逐 byte 相同（Day 7 的唯一來源）
+      - name: 建置 Extension
+        run: |
+          docker compose run --rm extension-build
+          test -f extension/dist/manifest.json
+          cmp extension/dist/wasm/pq_bridge.wasm extension/public/wasm/pq_bridge.wasm
+
+      - name: 顯示容器紀錄（失敗時方便查原因）
+        if: failure()
+        run: docker compose logs
+
+      - name: 停止並移除容器
+        if: always()
+        run: docker compose down -v

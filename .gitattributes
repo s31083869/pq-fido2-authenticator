@@ -1,0 +1,4 @@
+# 在容器（Linux）裡執行的 shell 腳本一律用 LF 換行。
+# Windows 的 git 預設 core.autocrlf=true，checkout 時會把換行改成 CRLF，
+# bash 讀到行尾的 \r 會執行失敗（例如 docker/check.sh），所以這裡強制保持 LF（Day 12）。
+*.sh text eol=lf
