@@ -1,17 +1,20 @@
 # 專案守則
 
-這份文件是本專案的協作守則，Claude 每次開新對話都會讀取並遵守，人也可以直接閱讀。內容於 2026-11-16 與使用者逐項確認，修改前要先取得使用者同意。
+這份文件是本專案的協作守則，Claude 每次開新對話都會讀取並遵守，人也可以直接閱讀。內容於 2026-11-16 與使用者逐項確認，修改前要先取得使用者同意（2026-12-06 Day 12 經使用者同意，改寫環境注意事項並加上交接說明）。
+
+**交接說明**：本守則中的「使用者」指目前負責本專案、審閱 diff 並在 GitHub 合併 PR 的人。交接後由接手的學弟妹擔任這個角色，流程與測試要求不變。
 
 ## 專案文件
 
 | 文件 | 用途 |
 |---|---|
+| `README.md` | 建置與執行（Docker 混合做法）、常見問題 |
 | `codex/PROTOCOL-GUIDE.html` | 協議導覽：從零理解本專案，內含名詞表（第 11 章）。用瀏覽器開啟 |
 | `workflow.md` | FN-DSA 整合的功能表（F01–F19） |
 | `codex/FN-DSA-PLAN.md` | FN-DSA 每日實作計畫 |
 | `codex/worklog/day-NN.md` | 每個 Day 的工作紀錄 |
 | `codex/REPORTS.md` | 決策紀錄（Decision Log） |
-| `codex/docs/FALCON_INTEGRATION_HANDOVER.md` | FN-DSA 交接文件 |
+| `codex/docs/FALCON_INTEGRATION_HANDOVER.md` | 交接文件：現況、架構、已知問題、FIPS 206 遷移步驟 |
 
 ## 語言與註解
 
@@ -87,6 +90,8 @@ cd frontend && bun test src && bun run lint && bunx tsc --noEmit
 bun test tests/kat  # 在專案根目錄執行
 ```
 
+也可以在容器裡一次跑完上面全部（不必在主機安裝 Python、liboqs、bun）：`docker compose run --rm check`。
+
 新增 `tests/` 資料夾後，要同步加進 `pyproject.toml` 的 `testpaths` 與上面的 ruff 路徑。
 
 ### 其他要求
@@ -108,6 +113,7 @@ bun test tests/kat  # 在專案根目錄執行
 
 ## 環境注意事項
 
-- liboqs 原生函式庫裝在 `C:\Users\user\_oqs`（0.14.0）。若找不到，第一次 `import oqs` 時會自動從網路下載並編譯 liboqs；需要時先問使用者，不要在不知情的情況下觸發。
-- Extension 的 WASM 由 `extension/scripts/` 的腳本在 Git Bash 中建置，需要 Emscripten、CMake 與 `C:\mingw64` 的 mingw32-make。Emscripten 實際使用的是 `C:\emsdk` 的 emcc 5.0.7（用它可以逐 byte 重現進 git 的 `pq_bridge.wasm`）；`extension/emsdk` 裡沒有安裝編譯器。
+- 建議用 Docker 執行 RP、前端與測試（`docker-compose.yml`、`docker/Dockerfile`，步驟見 `README.md`）。Chrome Extension 在主機的 Chrome 執行；Python Authenticator 需要主機的 Windows Hello，也在主機執行。
+- 主機上的 Python 路線需要原生 liboqs，預設裝在 `~/_oqs`，用 `scripts/setup-windows.ps1` 建置（MinGW 編譯）。原生 liboqs 與 liboqs-python 的主次版本必須一致（目前 0.16.0／0.16.0.2）；版本同時寫在 `pyproject.toml`、`uv.lock`、`docker/Dockerfile`、`scripts/setup-windows.ps1` 與 CI，要一起改。若找不到 liboqs，第一次 `import oqs` 時會自動從網路下載並編譯；需要時先問使用者，不要在不知情的情況下觸發。
+- Extension 的 WASM（`extension/public/wasm/pq_bridge.wasm`）已在 git 裡，平常不必重建。重建時用 `extension/scripts/` 的腳本在 Git Bash 中執行，需要 Emscripten **5.0.7**（用它可以逐 byte 重現進 git 的 wasm）、CMake 與 MinGW 的 mingw32-make；`extension/emsdk` 裡沒有安裝編譯器。
 - Python authenticator 在 Windows 上會跳出 Windows Hello；自動化測試一律使用 `NoopVerifier`。
