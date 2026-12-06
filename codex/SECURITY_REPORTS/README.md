@@ -16,6 +16,19 @@
 6. `codex/SECURITY_REPORTS/006-PRODUCTION_SOURCEMAP_EXPOSURE.md`
 7. `codex/SECURITY_REPORTS/007-CSP_AND_RESOURCE_SURFACE_MINIMIZATION.md`
 
+## FN-DSA 整合階段新增（Day 12，2026-12-06 檢視，只記錄、未修補）
+
+| 編號 | 議題 | 嚴重度 |
+|---|---|---|
+| 008 | `codex/SECURITY_REPORTS/008-CREDENTIAL_STATUS_UNAUTHENTICATED.md`：`/credentials/status` 沒有登入檢查 | Low |
+| 009 | `codex/SECURITY_REPORTS/009-PYTHON_BRIDGE_LIST_NOT_SCOPED.md`：Python bridge 的清單沒有依網站過濾 | Low |
+| 010 | `codex/SECURITY_REPORTS/010-SOFT_AUTO_REPORTS_UV.md`：`soft-auto` 模式回報 UV | Medium |
+| 011 | `codex/SECURITY_REPORTS/011-RP_SIGNCOUNT_NOT_CHECKED.md`：RP 不檢查 signCount 遞增 | Medium |
+| 012 | `codex/SECURITY_REPORTS/012-FALCON_FLOATING_POINT_SIDE_CHANNEL.md`：Falcon 浮點運算與常數時間 | Low |
+| 013 | `codex/SECURITY_REPORTS/013-LOCAL_DEV_SURFACE.md`：localhost 信任與 Docker 連接埠 | Low |
+
+既有報告的狀態更新：005（liboqs 來源未固定）已部分緩解：WASM 端固定 commit 33815beb（決策 D4），Python 端、Docker 與 CI 固定 tag 0.16.0；tag 理論上可被改動，尚未比對 commit hash。
+
 ## Deferred
 
 1. `UV` 議題依決策暫緩，排到最後階段，不納入本輪獨立報告。
