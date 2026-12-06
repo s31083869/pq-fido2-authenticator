@@ -159,7 +159,8 @@ class Authenticator:
             user_handle=options.user.id,
             origin=resolved_origin,
         )
-        # 依 RP 偏好的順序，選第一個本 authenticator 支援的後量子演算法（WebAuthn §6.3.2 第 2 步）。
+        # 依 RP 偏好的順序，選第一個本 authenticator 支援的後量子演算法：「至少要有一個支援」是
+        # WebAuthn §6.3.2 第 2 步，「依清單順序取第一個」是 Level 2 同節第 7 步（產生金鑰時）。
         # 都不支援時拋出 ValueError；這一步排在使用者驗證之前，使用者不會白白看到 Windows Hello
         alg = self._select_algorithm(options.pubKeyCredParams)
         # 使用者驗證（Windows Hello／Touch ID），失敗會丟出 UserVerificationError 中止註冊
