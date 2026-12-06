@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-06 |
 | 分支 | `day-12`（從 `origin/main` 86dca28 開出） |
-| 狀態 | 實作與獨立審查完成；等使用者執行回歸端到端 R1–R5、確認 T3 驗證方式的變更，之後開 PR（T9 看 PR 的 CI） |
+| 狀態 | 實作與獨立審查完成；等使用者執行回歸端到端 R1–R5，之後開 PR（T9 看 PR 的 CI） |
 
 ---
 
@@ -281,7 +281,7 @@ Windows Hello 的 native host 安裝腳本目前透過 `bun run setup:windows-he
 - A1／A2 原訂兩個映像檔（`docker/rp.Dockerfile`、`docker/node.Dockerfile`），實際做成一個 `docker/Dockerfile`，所有服務共用：必跑清單同時需要 Python 與 Bun，一個映像檔比較簡單（Decision Log 68）。另外加入 Node.js 24：Next.js 與 drizzle-kit（better-sqlite3 是 Node 原生模組）需要它。
 - A7 的 CI `docker` 工作比原訂多兩個步驟：`up -d` 後用 curl 檢查 `/health` 與前端（T6）、建置 Extension 後用 `cmp` 比對 wasm（T8）。是加強，不是減弱。
 - D5 只改了 `authenticator/service.py:162–163`：其他寫「§6.3.2 第 2 步」的地方指的是「都不支援時回錯誤」，條號正確；開工段的核准紀錄依 `day-06.md:253` 刻意保留原文，所以工作紀錄不需要改。
-- **T3 的驗證方式改變，尚待使用者確認**（CLAUDE.md「已核准的測試不能被改弱」）：見下一點。預期結果（import 不開資料庫）沒有變，涵蓋範圍更廣（任何 `create_engine` 呼叫都算），但情境的寫法和核准的不同，需要使用者同意後記錄於此。
+- **T3 的驗證方式改變，使用者已同意（12/6）**（CLAUDE.md「已核准的測試不能被改弱」）：見下一點。預期結果（import 不開資料庫）沒有變，涵蓋範圍更廣（任何 `create_engine` 呼叫都算）；Claude 說明「DB 路徑是絕對路徑，換工作目錄的寫法在修正前也會通過、永遠不會紅燈」後，使用者同意改法。
 - T3 沒有用「暫存資料夾當工作目錄」：DB 路徑是由模組位置算出的絕對路徑，換工作目錄測不到；改成在子行程裡替換 `sqlalchemy.create_engine` 並計算呼叫次數，測的是同一件事（import 時不開資料庫）。
 - 只複製 bun 本體時沒有 `bunx`，Dockerfile 最後補上連結。
 - Drizzle Studio 在容器裡會印出 `?host=0.0.0.0` 的網址，瀏覽器用它連不上；README 註明改開 <https://local.drizzle.studio>。
@@ -316,6 +316,6 @@ RP 目前登入時不檢查 `userHandle`（只用 credential ID 找憑證），�
 | Day 13 的 R1–R5 還沒執行就要開 PR（CLAUDE.md：該 Day 全部完成才開 PR） | 先請使用者執行 R1–R5，結果記入本紀錄後才開 PR |
 | 計畫第 7 節「測試全部通過」已勾，但 T9 的 CI 尚未執行 | 該項註明「CI 待確認」 |
 | 差異段漏了單一映像檔、Node.js、CI 多的步驟 | 已補進「和開工文件的差異」 |
-| T3 改了驗證方式，沒記使用者是否同意 | 標為待使用者確認 |
+| T3 改了驗證方式，沒記使用者是否同意 | 12/6 說明後使用者同意，已記入差異段 |
 | 狀態列、修改紀錄行號小誤差；D5 範圍說明 | 已修正、已補說明 |
 | 建議：T11 改為逐列比對、`liboqs-python` 加上 `<0.17`、setup 腳本已安裝 liboqs 時不要求編譯工具、CI `docker` 工作加 `timeout-minutes` | 不屬於核准範圍或會改已核准測試，列入待辦清單由使用者決定 |
