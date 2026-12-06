@@ -86,11 +86,18 @@ def _attestation_object(cose_key: dict, credential_id: bytes) -> bytes:
     return cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": auth_data})
 
 
-def _register(client, cose_key: dict, credential_id: bytes):
+def _register(client, cose_key: dict, credential_id: bytes, origin: str = ORIGIN):
     """跑一次完整的註冊：/register/options 取得 challenge，再把組好的結果送到 /register/verify。
 
-    clientDataJSON 的 type 為 webauthn.create、challenge 為 RP 剛發出的值、origin 為本站，
-    讓除了 credentialPublicKey 以外的檢查都會通過，測試只看公鑰相關的結果。
+    輸入：
+        client：Flask 測試 client。
+        cose_key：要放進 attestedCredentialData 的 COSE_Key（dict）。
+        credential_id：憑證 ID 的原始 bytes。
+        origin：寫進 clientDataJSON 的 origin，預設是本站；Day 12 T1 傳入別的網站來測 origin 檢查。
+    輸出：/register/verify 的回應。
+
+    clientDataJSON 的 type 為 webauthn.create、challenge 為 RP 剛發出的值、origin 預設為本站，
+    讓除了測試要看的欄位以外的檢查都會通過，失敗原因只來自測試刻意改動的那一項。
     """
     options = client.post(
         "/register/options", json={"username": USERNAME, "display_name": "Alice"}
@@ -98,7 +105,7 @@ def _register(client, cose_key: dict, credential_id: bytes):
     assert options.status_code == 200
     challenge = options.get_json()["data"]["challenge"]
     client_data_json = (
-        f'{{"type":"webauthn.create","challenge":"{challenge}","origin":"{ORIGIN}"}}'
+        f'{{"type":"webauthn.create","challenge":"{challenge}","origin":"{origin}"}}'
     ).encode("utf-8")
     return client.post(
         "/register/verify",
@@ -272,4 +279,29 @@ def test_rejects_registration_with_non_akp_key_type(
 
     assert response.status_code == 400
     assert response.get_json()["message"] == "Invalid public key"
+    assert _credential_count(settings) == 0
+
+
+def test_rejects_registration_from_other_origin(tmp_path: Path) -> None:
+    """Day 12 T1：clientDataJSON 的 origin 是別的網站時，註冊要回 400 Origin mismatch，DB 不新增憑證。
+
+    依據：WebAuthn Level 2 §7.1 第 9 步，RP 必須確認 C.origin 等於它預期的 origin；
+    這是 WebAuthn 防釣魚的核心：釣魚網站轉送的註冊結果，origin 會是釣魚網站自己的網址。
+    其他欄位（challenge、rpIdHash、真的 ML-DSA-44 公鑰）都正確，失敗原因只有 origin。
+    這是既有行為的回歸測試（day-05.md 審查發現拿掉檢查後沒有測試會失敗），以破壞檢查證明有效。
+    """
+    settings = RPSettings(database_url=f"sqlite:///{tmp_path / 'rp.db'}")
+    client = create_app(settings).test_client()
+    with oqs.Signature("ML-DSA-44") as signer:
+        public_key = signer.generate_keypair()
+
+    response = _register(
+        client,
+        _cose_key(-48, public_key),
+        secrets.token_bytes(32),
+        origin="http://evil.example",
+    )
+
+    assert response.status_code == 400
+    assert response.get_json()["message"] == "Origin mismatch"
     assert _credential_count(settings) == 0

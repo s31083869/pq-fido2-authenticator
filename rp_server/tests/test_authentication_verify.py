@@ -24,6 +24,7 @@ if str(ROOT) not in sys.path:
 from rp_server.app import create_app  # noqa: E402
 from rp_server.config import RPSettings  # noqa: E402
 from rp_server.database import Database  # noqa: E402
+from rp_server.models import Credential  # noqa: E402
 from rp_server.services import COSE_TO_OQS, ensure_user, store_credential  # noqa: E402
 from shared.pq_algorithms import ALGORITHMS, cose_to_oqs_names  # noqa: E402
 
@@ -286,3 +287,31 @@ def test_verify_rejects_tampered_fn_dsa_assertion(
     assert rejected.status_code == 400
     assert rejected.get_json()["message"] == "Invalid signature"
     assert control.status_code == 200, control.get_json()
+
+
+def test_verify_rejects_assertion_from_other_origin(rp, tmp_path: Path) -> None:
+    """Day 12 T2：assertion 的 clientDataJSON.origin 是別的網站時，RP 回 400 Origin mismatch，signCount 不更新。
+
+    依據：WebAuthn Level 2 §7.2 第 13 步，RP 必須確認 C.origin 等於它預期的 origin。
+    簽章用真的私鑰對這份（origin 錯誤的）clientDataJSON 重新簽過，所以簽章本身是有效的，
+    失敗原因只能是 origin 檢查；模擬釣魚網站把使用者真的簽出來的結果轉送給 RP。
+    signCount 不更新：被拒絕的登入不能改變 RP 保存的狀態（DB 原本是 0）。
+    這是既有行為的回歸測試（day-05.md 審查發現），以破壞檢查證明有效。
+    """
+    client, signer = rp
+    challenge = _issue_challenge(client)
+    client_data_json = (
+        f'{{"type":"webauthn.get","challenge":"{challenge}",'
+        f'"origin":"http://evil.example"}}'
+    ).encode("utf-8")
+    auth_data = _login_auth_data()
+    signature = signer.sign(auth_data + hashlib.sha256(client_data_json).digest())
+
+    response = _verify(client, client_data_json, auth_data, signature)
+
+    assert response.status_code == 400
+    assert response.get_json()["message"] == "Origin mismatch"
+    # rp fixture 的資料庫就在同一個 tmp_path 裡
+    settings = RPSettings(database_url=f"sqlite:///{tmp_path / 'rp.db'}")
+    with Database(settings).session() as session:
+        assert session.get(Credential, CREDENTIAL_ID).sign_count == 0
