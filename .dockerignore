@@ -15,3 +15,5 @@ frontend/.next
 rp_server/data
 authenticator/data
 codex/repomix
+# Day 14 量測時下載的 liboqs 原始碼與編譯產物
+benchmark/.build

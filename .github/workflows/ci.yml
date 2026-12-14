@@ -43,7 +43,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
 
       # tests/integration/test_wasm_cross_verify.py 要用 bun 執行 WASM 簽章腳本，再交給 Python liboqs 驗章
-      # （Day 7 T5）；版本和 Extension 工作相同。bun 只用來執行腳本，不安裝任何 npm 套件
+      # （Day 7 T5）；Day 14 的 benchmark/tests/test_wasm_cross_check.py（T6）也同樣用 bun 執行量測用 WASM。
+      # 版本和 Extension 工作相同。bun 只用來執行腳本，不安裝任何 npm 套件
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.10"
@@ -53,10 +54,10 @@ jobs:
         run: uv sync --locked
 
       - name: ruff check
-        run: uv run ruff check authenticator rp_server shared tests
+        run: uv run ruff check authenticator rp_server shared tests benchmark
 
       - name: ruff format --check
-        run: uv run ruff format --check authenticator rp_server shared tests
+        run: uv run ruff format --check authenticator rp_server shared tests benchmark
 
       # pyproject.toml 的 testpaths 已限定只收集專案自己的測試
       - name: pytest
@@ -90,6 +91,11 @@ jobs:
       - name: KAT（WASM 版 Falcon）
         working-directory: .
         run: bun test tests/kat
+
+      # Day 14：量測用 WASM（benchmark/wasm/bench.wasm）的大小與正確性（T5），從根目錄執行
+      - name: benchmark（量測用 WASM）
+        working-directory: .
+        run: bun test benchmark
 
   frontend:
     name: Frontend（bun test、eslint、tsc）

@@ -1,6 +1,6 @@
 # 專案守則
 
-這份文件是本專案的協作守則，Claude 每次開新對話都會讀取並遵守，人也可以直接閱讀。內容於 2026-11-16 與使用者逐項確認，修改前要先取得使用者同意（2026-12-06 Day 12 經使用者同意，改寫環境注意事項並加上交接說明）。
+這份文件是本專案的協作守則，Claude 每次開新對話都會讀取並遵守，人也可以直接閱讀。內容於 2026-11-16 與使用者逐項確認，修改前要先取得使用者同意（2026-12-06 Day 12 經使用者同意，改寫環境注意事項並加上交接說明；2026-12-14 Day 14 經使用者同意，必跑清單加入 benchmark）。
 
 **交接說明**：本守則中的「使用者」指目前負責本專案、審閱 diff 並在 GitHub 合併 PR 的人。交接後由接手的學弟妹擔任這個角色，流程與測試要求不變。
 
@@ -83,11 +83,12 @@
 
 ```bash
 uv run pytest
-uv run ruff check authenticator rp_server shared tests
-uv run ruff format --check authenticator rp_server shared tests
+uv run ruff check authenticator rp_server shared tests benchmark
+uv run ruff format --check authenticator rp_server shared tests benchmark
 cd extension && bun test src && bun run typecheck
 cd frontend && bun test src && bun run lint && bunx tsc --noEmit
 bun test tests/kat  # 在專案根目錄執行
+bun test benchmark  # 在專案根目錄執行（Day 14 量測用 WASM）
 ```
 
 也可以在容器裡一次跑完上面全部（不必在主機安裝 Python、liboqs、bun）：`docker compose run --rm check`。
