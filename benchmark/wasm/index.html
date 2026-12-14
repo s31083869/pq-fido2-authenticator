@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>PQC WASM 量測（Day 14）</title>
+  <style>
+    body { font-family: system-ui, "Microsoft JhengHei", sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; line-height: 1.6; }
+    button { font-size: 1.1rem; padding: 8px 20px; }
+    #log { background: #f4f4f4; padding: 12px; white-space: pre-wrap; font-family: Consolas, monospace; min-height: 120px; }
+    .warn { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>後量子演算法 WASM 量測</h1>
+  <p>這個頁面用 <code>bench.wasm</code>（liboqs 0.16.0，Emscripten 5.0.7）在這個 Chrome 裡量測 8 個演算法，每項操作暖機 100 次、量測 1000 次。</p>
+  <p>開始前請確認：已接上電源、Windows 電源模式為「最佳效能」、已關閉其他程式；量測期間不要切換分頁或操作電腦（背景分頁會被降速）。</p>
+  <p id="isolation"></p>
+  <button id="start">開始量測</button>
+  <div id="log"></div>
+  <script type="module" src="/page.js"></script>
+</body>
+</html>
