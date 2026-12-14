@@ -101,3 +101,35 @@ def test_build_requires_all_eight_algorithms():
     """T7：8 個演算法 × 3 項操作缺任何一個都不能產生 native.json（樣本只有 Falcon-512 與 ML-KEM-768）。"""
     with pytest.raises(ValueError, match="ML-DSA-44"):
         build_native_result(SPEED_SIG_SAMPLE, SPEED_KEM_SAMPLE, "cpu", "os", 3)
+
+
+def _block(name: str, ops: list[str]) -> str:
+    """依 speed_sig.c 的格式產生一個演算法的區塊：一行演算法標題，接著每項操作一行（數字虛構）。"""
+    header = f"{name:<36} |            |                |                 |            |                           |\n"
+    rows = "".join(
+        f"{op:<36} |       1000 |          1.000 |          10.000 |      1.000 |                       100 |         10\n"
+        for op in ops
+    )
+    return header + rows
+
+
+def test_build_converts_windows_qpc_ticks_to_microseconds():
+    """T7 追加（決策 A4）：Windows 上「CPU cycles」欄其實是 QueryPerformanceCounter 的計數
+    （liboqs tests/ds_benchmark.h 的 _bench_rdtsc 在 _WIN32 下呼叫 QueryPerformanceCounter），
+    除以計數頻率才是時間：2501 格 ÷ 10 MHz = 250.1 µs；標準差 102 格 = 10.2 µs。"""
+    sig = SPEED_SIG_SAMPLE.replace("625312 |      25625", "2501 |        102")
+    full_sig = sig + "".join(
+        _block(name, ["keypair", "sign", "verify"])
+        for name in ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87", "Falcon-1024"]
+    )
+    full_kem = SPEED_KEM_SAMPLE + "".join(
+        _block(name, ["keygen", "encaps", "decaps"])
+        for name in ["ML-KEM-512", "ML-KEM-1024"]
+    )
+    result = build_native_result(
+        full_sig, full_kem, "cpu", "os", 3, qpc_frequency_hz=10_000_000
+    )
+    sign = result["algorithms"]["Falcon-512"]["operations"]["sign"]
+    assert sign["qpcMeanUs"] == pytest.approx(250.1)
+    assert sign["qpcStdevUs"] == pytest.approx(10.2)
+    assert result["config"]["qpcFrequencyHz"] == 10_000_000

@@ -77,10 +77,12 @@ foreach ($Alg in $KemAlgs) {
 $Cpu = (Get-CimInstance Win32_Processor).Name.Trim()
 $OsInfo = Get-CimInstance Win32_OperatingSystem
 $OsName = "$($OsInfo.Caption) $($OsInfo.Version)"
+# QueryPerformanceCounter 的頻率：Windows 上工具的「CPU cycles」欄其實是 QPC 計數，要用它換算成 µs（決策 A4）
+$QpcFrequency = [System.Diagnostics.Stopwatch]::Frequency
 Push-Location $Root
 try {
     Invoke-Checked "產生 native.json" {
-        uv run python -m benchmark.native.parse_speed --sig $SigOut --kem $KemOut --cpu $Cpu --os $OsName --duration $Duration --out benchmark\results\native.json
+        uv run python -m benchmark.native.parse_speed --sig $SigOut --kem $KemOut --cpu $Cpu --os $OsName --duration $Duration --qpc-frequency $QpcFrequency --out benchmark\results\native.json
     }
 } finally {
     Pop-Location

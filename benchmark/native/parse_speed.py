@@ -76,12 +76,21 @@ def parse_speed_output(text: str) -> dict[str, Any]:
 
 
 def build_native_result(
-    sig_text: str, kem_text: str, cpu: str, os_name: str, duration: int
+    sig_text: str,
+    kem_text: str,
+    cpu: str,
+    os_name: str,
+    duration: int,
+    qpc_frequency_hz: int | None = None,
 ) -> dict[str, Any]:
     """合併兩個工具的輸出，產生 results/native.json 的內容。
 
-    輸入：speed_sig 與 speed_kem 的輸出文字、CPU 型號、作業系統、每項操作的量測秒數。
+    輸入：speed_sig 與 speed_kem 的輸出文字、CPU 型號、作業系統、每項操作的量測秒數，
+    以及 Windows 的 QueryPerformanceCounter 頻率（Hz；非 Windows 時為 None）。
     輸出：dict，結構與 python.json 相近（platform、environment、algorithms），供報告使用。
+    為什麼要 QPC 頻率（決策 A4）：在 Windows 上，工具的「Time (us)」欄以 GetSystemTime 計時，單次精度只有 1 ms，
+    標準差沒有意義；「CPU cycles」欄則是 QueryPerformanceCounter 的計數（ds_benchmark.h 的 _bench_rdtsc），
+    除以頻率就是 0.1 µs 精度的時間。換算結果另存為 qpcMeanUs、qpcStdevUs，原始欄位保留以便核對。
     檢查：liboqs 版本必須是 0.16.0（決策 Q11），8 個演算法 × 3 項操作都要有資料，否則丟 ValueError。
     """
     sig = parse_speed_output(sig_text)
@@ -101,10 +110,13 @@ def build_native_result(
         missing = [op for op in expected_ops if op not in ops]
         if missing:
             raise ValueError(f"{alg['label']} 缺少操作 {missing}")
-        results[alg["label"]] = {
-            "kind": alg["kind"],
-            "operations": {op: ops[op] for op in expected_ops},
-        }
+        operations = {op: dict(ops[op]) for op in expected_ops}
+        if qpc_frequency_hz:
+            # QPC 計數 ÷ 每秒計數 × 10^6 = µs
+            for stats in operations.values():
+                stats["qpcMeanUs"] = stats["meanCycles"] / qpc_frequency_hz * 1e6
+                stats["qpcStdevUs"] = stats["cyclesPopStdev"] / qpc_frequency_hz * 1e6
+        results[alg["label"]] = {"kind": alg["kind"], "operations": operations}
     system = sig["system"]
     return {
         "platform": "native",
@@ -113,6 +125,7 @@ def build_native_result(
             "durationSecondsPerOperation": duration,
             "messageBytes": 50,
             "tool": "liboqs tests/speed_sig、speed_kem",
+            "qpcFrequencyHz": qpc_frequency_hz,
         },
         "environment": {
             "cpu": cpu,
@@ -138,6 +151,8 @@ def main() -> None:
     parser.add_argument("--cpu", required=True)
     parser.add_argument("--os", dest="os_name", required=True)
     parser.add_argument("--duration", type=int, required=True)
+    # Windows 的 QueryPerformanceCounter 頻率（[System.Diagnostics.Stopwatch]::Frequency）
+    parser.add_argument("--qpc-frequency", type=int, default=None)
     parser.add_argument(
         "--out", type=Path, default=Path("benchmark/results/native.json")
     )
@@ -148,6 +163,7 @@ def main() -> None:
         args.cpu,
         args.os_name,
         args.duration,
+        args.qpc_frequency,
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(
