@@ -211,8 +211,9 @@ def chapter_summary(doc: Document, results: dict[str, dict[str, Any]]) -> None:
             f"（中位數 {py[1]:.2f} 倍）；兩者使用同一份編譯好的 liboqs，差距來自 Python 呼叫 C 函式庫的額外開銷。"
             "比值低於 1 的項目是因為 Python 取中位數、原生 C 取平均（平均會受偶發的長尾拉高），屬統計方式的差異。",
             f"WASM（Chrome）在不需要亂數的運算（驗章、解封裝）為原生 C 的 "
-            f"{wasm_no_rng[0]:.2f}–{wasm_no_rng[2]:.2f} 倍（中位數 {wasm_no_rng[1]:.2f} 倍），"
-            "主因是 WebAssembly 無法使用 AVX2 等 CPU 專用指令，只能執行可攜式 C 實作。",
+            f"{wasm_no_rng[0]:.2f}–{wasm_no_rng[2]:.2f} 倍（中位數 {wasm_no_rng[1]:.2f} 倍），兩者相當接近："
+            "liboqs 在 Windows 上只對 Falcon 編入 AVX2 實作（ML-DSA、ML-KEM 的 AVX2 版本只在 Linux、macOS 編入），"
+            "所以 ML-DSA、ML-KEM 的原生 C 與 WASM 執行的都是可攜式 C 程式碼；Falcon 則差距明顯（第 7 章）。",
             f"亂數成本：在這台電腦上，本專案的 liboqs（MinGW 編譯）每次取系統亂數約需 {fmt_us(rng_us)} µs。"
             "需要亂數的運算（金鑰產生、簽章、封裝）在 Python 與原生 C 都包含這段時間，"
             "因此部分運算的 WASM 數據反而較快；說明見第 7 章。",
@@ -550,6 +551,22 @@ def chapter_observations(doc: Document, results: dict[str, dict[str, Any]]) -> N
             f"{fmt_us(native('ML-KEM-768', 'decaps'))} µs。",
         ],
     )
+
+    def wasm_ratio(label: str, op: str) -> float:
+        wasm = results["wasm"]["algorithms"][label]["operations"][op]["median"]
+        return wasm / native(label, op)
+
+    doc.add_paragraph("WASM 的 Falcon 簽章特別慢：")
+    _bullets(
+        doc,
+        [
+            f"Falcon-512 簽章在 WASM 為原生 C 的 {wasm_ratio('Falcon-512', 'sign'):.1f} 倍、"
+            f"Falcon-1024 為 {wasm_ratio('Falcon-1024', 'sign'):.1f} 倍，差距遠大於其他運算。",
+            "原因：Falcon 簽章大量使用浮點運算。liboqs 的可攜式 Falcon 實作（PQClean 的 clean 版本，fpr.h 中 "
+            "typedef uint64_t fpr）以整數運算模擬浮點數，WASM 只能使用這個版本；原生 C 在支援 AVX2 的 CPU 上"
+            "使用 AVX2 版本，直接以硬體浮點運算（fpr.h 中為 double）。",
+        ],
+    )
     rng = results["python"]["systemRandom"]
     doc.add_paragraph("亂數成本對數據的影響：")
     _bullets(
@@ -576,6 +593,8 @@ def chapter_observations(doc: Document, results: dict[str, dict[str, Any]]) -> N
             "正式標準發布後，金鑰與簽章格式可能不同，數據需要重新量測。",
             "所有數據來自同一台筆記型電腦（見第 2 章）；不同 CPU、作業系統或電源設定下的絕對數值會不同，"
             "但平台之間的相對關係可作參考。",
+            "liboqs 的 ML-DSA、ML-KEM AVX2 實作只在 Linux、macOS 編入（liboqs .CMake/alg_support.cmake）；"
+            "在 Linux 上量測時，這兩個演算法的原生 C 與 Python 數據預期會更快，本報告的 Windows 數據未反映這一點。",
             "WASM 版本未啟用 WASM SIMD，也無法使用 AVX2；瀏覽器的計時器精度較低（第 2 章列出實測解析度），"
             "數十 µs 以下的單次量測誤差較大，但 1000 次的中位數與平均仍具代表性。",
             "原生 C 使用 liboqs 官方工具：簽章訊息為 50 bytes（另兩個平台為 32 bytes，對時間影響很小）；"

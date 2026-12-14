@@ -245,7 +245,7 @@ def environment() -> dict[str, Any]:
         "language": f"Python {platform.python_version()}（{platform.python_implementation()}）",
         "runtime": "liboqs-python 透過 ctypes 呼叫原生 liboqs 共享函式庫",
         "library": f"liboqs {oqs.oqs_version()}、liboqs-python {oqs.oqs_python_version()}",
-        "compiler": f"liboqs 由 {_gcc_version()} 編譯（Release、OQS_DIST_BUILD：執行時依 CPU 選用 AVX2 實作）",
+        "compiler": f"liboqs 由 {_gcc_version()} 編譯（Release、OQS_DIST_BUILD；Windows 上只有 Falcon 編入 AVX2 實作，ML-DSA、ML-KEM 為可攜式 C）",
     }
 
 
