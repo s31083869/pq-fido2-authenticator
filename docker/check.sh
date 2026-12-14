@@ -13,8 +13,8 @@ echo "== Python：pytest（含 native Falcon KAT 與跨元件整合測試）"
 uv run --locked pytest
 
 echo "== Python：ruff check／ruff format --check"
-uv run --locked ruff check authenticator rp_server shared tests
-uv run --locked ruff format --check authenticator rp_server shared tests
+uv run --locked ruff check authenticator rp_server shared tests benchmark
+uv run --locked ruff format --check authenticator rp_server shared tests benchmark
 
 echo "== Extension：bun test、typecheck"
 (cd extension && bun test src && bun run typecheck)
@@ -24,5 +24,8 @@ echo "== Frontend：bun test、eslint、tsc"
 
 echo "== KAT：WASM 版 Falcon（在專案根目錄執行）"
 bun test tests/kat
+
+echo "== benchmark：量測用 WASM（Day 14 T5，在專案根目錄執行）"
+bun test benchmark
 
 echo "全部通過"

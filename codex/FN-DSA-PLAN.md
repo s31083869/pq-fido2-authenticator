@@ -168,6 +168,14 @@
 - [x] 回歸測試：ML-DSA 與 FN-DSA、兩條路線都跑一次（1.5h）（`day-12.md` R1、R2、R4、R5 由使用者以真的 Windows Hello 執行並回報正常；R3 依使用者決定略過）
 - [ ] 確認 `main` 上是最終版本，整理成果與報告素材（1.5h）（PR 合併後由使用者確認；交接文件 `codex/docs/FALCON_INTEGRATION_HANDOVER.md` 已整理現況）
 
+### Day 14｜新增（12/14）：國防部需求，後量子演算法參數與效能量測報告（詳見 `codex/worklog/day-14.md`）
+- [x] 8 個演算法（ML-DSA-44/65/87、Falcon-512/1024、ML-KEM-512/768/1024）的規格值表與實測大小
+- [x] 三個平台的時間量測：Python（liboqs-python）、WASM（Chrome）、原生 C（liboqs `speed_sig`／`speed_kem`）
+- [x] 產生 Word 文件（程式語言、執行平台、數據），交給老師
+- [x] 量測程式放在 `benchmark/`，可依 `benchmark/README.md` 重現
+
+**完成標準**：Word 文件的數字全部來自 `benchmark/results/` 的量測結果，大小與規格值一致。
+
 > 若某天進度落後就整體順延。以 2027 年 3 月前的期限來看，仍有充足緩衝。
 
 ---

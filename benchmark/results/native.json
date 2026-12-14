@@ -1,0 +1,302 @@
+{
+  "platform": "native",
+  "measuredAt": "2026-12-14T11:25:55+00:00",
+  "config": {
+    "durationSecondsPerOperation": 3,
+    "messageBytes": 50,
+    "tool": "liboqs tests/speed_sig、speed_kem",
+    "qpcFrequencyHz": 10000000
+  },
+  "environment": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+    "os": "Windows 11 Home（10.0.26300）",
+    "language": "C（liboqs 官方量測工具，直接呼叫 liboqs）",
+    "runtime": "原生執行檔（Windows x86-64）",
+    "library": "liboqs 0.16.0（commit 5a1a854b）",
+    "compiler": "gcc (15.2.0)；[-fomit-frame-pointer;-fdata-sections;-ffunction-sections;-Wl,--gc-sections;-Wno-maybe-uninitialized;-Wbad-function-cast;-Wno-unknown-pragmas;-Wno-unused-parameter]",
+    "cpuExtensionsActive": "ADX AES AVX AVX2 BMI1 BMI2 PCLMULQDQ POPCNT SSE SSE2 SSE3",
+    "targetPlatform": "AMD64-Windows-10.0.26300"
+  },
+  "algorithms": {
+    "ML-DSA-44": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "iterations": 22666,
+          "totalSeconds": 3.0,
+          "meanUs": 132.357,
+          "popStdevUs": 363.744,
+          "meanCycles": 1323.0,
+          "cyclesPopStdev": 198.0,
+          "qpcMeanUs": 132.29999999999998,
+          "qpcStdevUs": 19.8
+        },
+        "sign": {
+          "iterations": 12002,
+          "totalSeconds": 3.0,
+          "meanUs": 249.958,
+          "popStdevUs": 474.137,
+          "meanCycles": 2499.0,
+          "cyclesPopStdev": 1019.0,
+          "qpcMeanUs": 249.9,
+          "qpcStdevUs": 101.89999999999999
+        },
+        "verify": {
+          "iterations": 61584,
+          "totalSeconds": 3.0,
+          "meanUs": 48.714,
+          "popStdevUs": 238.664,
+          "meanCycles": 486.0,
+          "cyclesPopStdev": 71.0,
+          "qpcMeanUs": 48.6,
+          "qpcStdevUs": 7.1
+        }
+      }
+    },
+    "ML-DSA-65": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "iterations": 17237,
+          "totalSeconds": 3.001,
+          "meanUs": 174.102,
+          "popStdevUs": 422.061,
+          "meanCycles": 1739.0,
+          "cyclesPopStdev": 220.0,
+          "qpcMeanUs": 173.9,
+          "qpcStdevUs": 22.0
+        },
+        "sign": {
+          "iterations": 8428,
+          "totalSeconds": 3.0,
+          "meanUs": 355.956,
+          "popStdevUs": 549.856,
+          "meanCycles": 3558.0,
+          "cyclesPopStdev": 1733.0,
+          "qpcMeanUs": 355.79999999999995,
+          "qpcStdevUs": 173.3
+        },
+        "verify": {
+          "iterations": 38479,
+          "totalSeconds": 3.0,
+          "meanUs": 77.965,
+          "popStdevUs": 295.153,
+          "meanCycles": 779.0,
+          "cyclesPopStdev": 113.0,
+          "qpcMeanUs": 77.89999999999999,
+          "qpcStdevUs": 11.3
+        }
+      }
+    },
+    "ML-DSA-87": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "iterations": 13937,
+          "totalSeconds": 3.0,
+          "meanUs": 215.254,
+          "popStdevUs": 452.544,
+          "meanCycles": 2151.0,
+          "cyclesPopStdev": 280.0,
+          "qpcMeanUs": 215.1,
+          "qpcStdevUs": 28.0
+        },
+        "sign": {
+          "iterations": 7116,
+          "totalSeconds": 3.0,
+          "meanUs": 421.585,
+          "popStdevUs": 568.674,
+          "meanCycles": 4217.0,
+          "cyclesPopStdev": 1704.0,
+          "qpcMeanUs": 421.7,
+          "qpcStdevUs": 170.4
+        },
+        "verify": {
+          "iterations": 22762,
+          "totalSeconds": 3.0,
+          "meanUs": 131.799,
+          "popStdevUs": 366.09,
+          "meanCycles": 1317.0,
+          "cyclesPopStdev": 130.0,
+          "qpcMeanUs": 131.7,
+          "qpcStdevUs": 13.0
+        }
+      }
+    },
+    "Falcon-512": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "iterations": 679,
+          "totalSeconds": 3.001,
+          "meanUs": 4419.735,
+          "popStdevUs": 1367.289,
+          "meanCycles": 44188.0,
+          "cyclesPopStdev": 11895.0,
+          "qpcMeanUs": 4418.799999999999,
+          "qpcStdevUs": 1189.5
+        },
+        "sign": {
+          "iterations": 9835,
+          "totalSeconds": 3.0,
+          "meanUs": 305.033,
+          "popStdevUs": 511.872,
+          "meanCycles": 3048.0,
+          "cyclesPopStdev": 392.0,
+          "qpcMeanUs": 304.79999999999995,
+          "qpcStdevUs": 39.199999999999996
+        },
+        "verify": {
+          "iterations": 125588,
+          "totalSeconds": 3.0,
+          "meanUs": 23.888,
+          "popStdevUs": 164.836,
+          "meanCycles": 238.0,
+          "cyclesPopStdev": 34.0,
+          "qpcMeanUs": 23.8,
+          "qpcStdevUs": 3.4
+        }
+      }
+    },
+    "Falcon-1024": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "iterations": 238,
+          "totalSeconds": 3.009,
+          "meanUs": 12642.857,
+          "popStdevUs": 2958.141,
+          "meanCycles": 126430.0,
+          "cyclesPopStdev": 28513.0,
+          "qpcMeanUs": 12643.0,
+          "qpcStdevUs": 2851.3
+        },
+        "sign": {
+          "iterations": 6980,
+          "totalSeconds": 3.0,
+          "meanUs": 429.799,
+          "popStdevUs": 564.799,
+          "meanCycles": 4297.0,
+          "cyclesPopStdev": 380.0,
+          "qpcMeanUs": 429.7,
+          "qpcStdevUs": 38.0
+        },
+        "verify": {
+          "iterations": 65047,
+          "totalSeconds": 3.0,
+          "meanUs": 46.12,
+          "popStdevUs": 225.431,
+          "meanCycles": 461.0,
+          "cyclesPopStdev": 64.0,
+          "qpcMeanUs": 46.1,
+          "qpcStdevUs": 6.3999999999999995
+        }
+      }
+    },
+    "ML-KEM-512": {
+      "kind": "kem",
+      "operations": {
+        "keygen": {
+          "iterations": 30004,
+          "totalSeconds": 3.0,
+          "meanUs": 99.987,
+          "popStdevUs": 324.326,
+          "meanCycles": 999.0,
+          "cyclesPopStdev": 160.0,
+          "qpcMeanUs": 99.9,
+          "qpcStdevUs": 16.0
+        },
+        "encaps": {
+          "iterations": 28938,
+          "totalSeconds": 3.0,
+          "meanUs": 103.67,
+          "popStdevUs": 333.626,
+          "meanCycles": 1036.0,
+          "cyclesPopStdev": 187.0,
+          "qpcMeanUs": 103.6,
+          "qpcStdevUs": 18.7
+        },
+        "decaps": {
+          "iterations": 136118,
+          "totalSeconds": 3.0,
+          "meanUs": 22.04,
+          "popStdevUs": 161.173,
+          "meanCycles": 220.0,
+          "cyclesPopStdev": 31.0,
+          "qpcMeanUs": 22.0,
+          "qpcStdevUs": 3.1
+        }
+      }
+    },
+    "ML-KEM-768": {
+      "kind": "kem",
+      "operations": {
+        "keygen": {
+          "iterations": 27380,
+          "totalSeconds": 3.001,
+          "meanUs": 109.606,
+          "popStdevUs": 347.593,
+          "meanCycles": 1095.0,
+          "cyclesPopStdev": 249.0,
+          "qpcMeanUs": 109.5,
+          "qpcStdevUs": 24.9
+        },
+        "encaps": {
+          "iterations": 26568,
+          "totalSeconds": 3.0,
+          "meanUs": 112.918,
+          "popStdevUs": 354.098,
+          "meanCycles": 1129.0,
+          "cyclesPopStdev": 198.0,
+          "qpcMeanUs": 112.9,
+          "qpcStdevUs": 19.8
+        },
+        "decaps": {
+          "iterations": 88252,
+          "totalSeconds": 3.0,
+          "meanUs": 33.994,
+          "popStdevUs": 198.862,
+          "meanCycles": 339.0,
+          "cyclesPopStdev": 71.0,
+          "qpcMeanUs": 33.9,
+          "qpcStdevUs": 7.1
+        }
+      }
+    },
+    "ML-KEM-1024": {
+      "kind": "kem",
+      "operations": {
+        "keygen": {
+          "iterations": 24973,
+          "totalSeconds": 3.0,
+          "meanUs": 120.13,
+          "popStdevUs": 359.394,
+          "meanCycles": 1200.0,
+          "cyclesPopStdev": 190.0,
+          "qpcMeanUs": 120.0,
+          "qpcStdevUs": 19.0
+        },
+        "encaps": {
+          "iterations": 24090,
+          "totalSeconds": 3.0,
+          "meanUs": 124.533,
+          "popStdevUs": 364.944,
+          "meanCycles": 1245.0,
+          "cyclesPopStdev": 162.0,
+          "qpcMeanUs": 124.49999999999999,
+          "qpcStdevUs": 16.2
+        },
+        "decaps": {
+          "iterations": 64160,
+          "totalSeconds": 3.0,
+          "meanUs": 46.758,
+          "popStdevUs": 231.003,
+          "meanCycles": 467.0,
+          "cyclesPopStdev": 78.0,
+          "qpcMeanUs": 46.699999999999996,
+          "qpcStdevUs": 7.8
+        }
+      }
+    }
+  }
+}

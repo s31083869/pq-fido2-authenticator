@@ -1,0 +1,379 @@
+{
+  "platform": "python",
+  "measuredAt": "2026-12-14T11:22:07+00:00",
+  "config": {
+    "warmup": 100,
+    "runs": 1000,
+    "messageBytes": 32
+  },
+  "environment": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+    "os": "Windows 11 Home（10.0.26300）",
+    "language": "Python 3.10.0（CPython）",
+    "runtime": "liboqs-python 透過 ctypes 呼叫原生 liboqs 共享函式庫",
+    "library": "liboqs 0.16.0、liboqs-python 0.16.0.2",
+    "compiler": "liboqs 由 gcc (x86_64-win32-seh-rev0, Built by MinGW-Builds project) 15.2.0 編譯（Release、OQS_DIST_BUILD：Windows 上只有 Falcon 編入 AVX2 實作，ML-DSA、ML-KEM 為可攜式 C）"
+  },
+  "algorithms": {
+    "ML-DSA-44": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 129.6,
+          "mean": 135.6534,
+          "stdev": 18.074699532860933,
+          "p95": 167.8,
+          "min": 119.1,
+          "max": 344.6
+        },
+        "sign": {
+          "n": 1000,
+          "median": 229.5,
+          "mean": 256.6289,
+          "stdev": 100.6085420504816,
+          "p95": 459.1,
+          "min": 149.1,
+          "max": 954.8
+        },
+        "verify": {
+          "n": 1000,
+          "median": 48.3,
+          "mean": 48.795,
+          "stdev": 5.662492279802138,
+          "p95": 52.1,
+          "min": 45.9,
+          "max": 117.9
+        }
+      },
+      "sizes": {
+        "publicKey": 1312,
+        "privateKey": 2560,
+        "signature": 2420
+      },
+      "signatureLength": {
+        "min": 2420,
+        "mean": 2420.0,
+        "max": 2420
+      },
+      "checks": {
+        "signaturesVerified": 1100
+      }
+    },
+    "ML-DSA-65": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 172.8,
+          "mean": 180.14260000000002,
+          "stdev": 25.595869075961335,
+          "p95": 226.6,
+          "min": 159.8,
+          "max": 578.0
+        },
+        "sign": {
+          "n": 1000,
+          "median": 324.45000000000005,
+          "mean": 380.4776,
+          "stdev": 184.19638804169753,
+          "p95": 773.8,
+          "min": 183.9,
+          "max": 1477.2
+        },
+        "verify": {
+          "n": 1000,
+          "median": 76.3,
+          "mean": 77.77510000000001,
+          "stdev": 9.8884848243865,
+          "p95": 84.9,
+          "min": 72.5,
+          "max": 156.5
+        }
+      },
+      "sizes": {
+        "publicKey": 1952,
+        "privateKey": 4032,
+        "signature": 3309
+      },
+      "signatureLength": {
+        "min": 3309,
+        "mean": 3309.0,
+        "max": 3309
+      },
+      "checks": {
+        "signaturesVerified": 1100
+      }
+    },
+    "ML-DSA-87": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 209.3,
+          "mean": 217.63170000000002,
+          "stdev": 38.62643792555582,
+          "p95": 264.2,
+          "min": 193.3,
+          "max": 716.2
+        },
+        "sign": {
+          "n": 1000,
+          "median": 367.4,
+          "mean": 422.5212,
+          "stdev": 182.6507286030341,
+          "p95": 767.0,
+          "min": 245.2,
+          "max": 1952.9
+        },
+        "verify": {
+          "n": 1000,
+          "median": 124.4,
+          "mean": 125.6378,
+          "stdev": 13.787739224140878,
+          "p95": 131.9,
+          "min": 117.9,
+          "max": 351.7
+        }
+      },
+      "sizes": {
+        "publicKey": 2592,
+        "privateKey": 4896,
+        "signature": 4627
+      },
+      "signatureLength": {
+        "min": 4627,
+        "mean": 4627.0,
+        "max": 4627
+      },
+      "checks": {
+        "signaturesVerified": 1100
+      }
+    },
+    "Falcon-512": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 4021.1,
+          "mean": 4363.879599999999,
+          "stdev": 1167.1501947053948,
+          "p95": 6498.3,
+          "min": 3145.1,
+          "max": 15284.7
+        },
+        "sign": {
+          "n": 1000,
+          "median": 289.1,
+          "mean": 297.6278,
+          "stdev": 33.67967945168077,
+          "p95": 350.4,
+          "min": 269.0,
+          "max": 615.4
+        },
+        "verify": {
+          "n": 1000,
+          "median": 27.2,
+          "mean": 27.469099999999997,
+          "stdev": 2.41495076081836,
+          "p95": 28.3,
+          "min": 25.7,
+          "max": 59.4
+        }
+      },
+      "sizes": {
+        "publicKey": 897,
+        "privateKey": 1281,
+        "signature": 664
+      },
+      "signatureLength": {
+        "min": 648,
+        "mean": 655.048,
+        "max": 664
+      },
+      "checks": {
+        "signaturesVerified": 1100
+      }
+    },
+    "Falcon-1024": {
+      "kind": "sig",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 11599.3,
+          "mean": 12719.0621,
+          "stdev": 3193.503946963721,
+          "p95": 19647.0,
+          "min": 10048.9,
+          "max": 43522.4
+        },
+        "sign": {
+          "n": 1000,
+          "median": 414.25,
+          "mean": 422.2138,
+          "stdev": 34.82336911610645,
+          "p95": 469.2,
+          "min": 386.2,
+          "max": 836.6
+        },
+        "verify": {
+          "n": 1000,
+          "median": 51.2,
+          "mean": 51.0916,
+          "stdev": 2.9010248853440372,
+          "p95": 53.1,
+          "min": 48.9,
+          "max": 113.3
+        }
+      },
+      "sizes": {
+        "publicKey": 1793,
+        "privateKey": 2305,
+        "signature": 1280
+      },
+      "signatureLength": {
+        "min": 1262,
+        "mean": 1270.713,
+        "max": 1280
+      },
+      "checks": {
+        "signaturesVerified": 1100
+      }
+    },
+    "ML-KEM-512": {
+      "kind": "kem",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 98.2,
+          "mean": 102.4756,
+          "stdev": 17.947329363202517,
+          "p95": 122.9,
+          "min": 91.4,
+          "max": 403.2
+        },
+        "encaps": {
+          "n": 1000,
+          "median": 101.5,
+          "mean": 106.2437,
+          "stdev": 18.91851554801646,
+          "p95": 126.5,
+          "min": 95.6,
+          "max": 333.6
+        },
+        "decaps": {
+          "n": 1000,
+          "median": 22.3,
+          "mean": 22.779700000000002,
+          "stdev": 2.4858594906807197,
+          "p95": 24.0,
+          "min": 21.8,
+          "max": 86.2
+        }
+      },
+      "sizes": {
+        "publicKey": 800,
+        "privateKey": 1632,
+        "ciphertext": 768,
+        "sharedSecret": 32
+      },
+      "checks": {
+        "sharedSecretsMatched": 1100
+      }
+    },
+    "ML-KEM-768": {
+      "kind": "kem",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 107.45,
+          "mean": 114.5793,
+          "stdev": 27.137592200127493,
+          "p95": 152.9,
+          "min": 100.4,
+          "max": 625.6
+        },
+        "encaps": {
+          "n": 1000,
+          "median": 111.9,
+          "mean": 115.862,
+          "stdev": 14.286319152073949,
+          "p95": 136.1,
+          "min": 105.0,
+          "max": 284.1
+        },
+        "decaps": {
+          "n": 1000,
+          "median": 33.6,
+          "mean": 33.6743,
+          "stdev": 2.3751907378231842,
+          "p95": 35.4,
+          "min": 32.0,
+          "max": 60.5
+        }
+      },
+      "sizes": {
+        "publicKey": 1184,
+        "privateKey": 2400,
+        "ciphertext": 1088,
+        "sharedSecret": 32
+      },
+      "checks": {
+        "sharedSecretsMatched": 1100
+      }
+    },
+    "ML-KEM-1024": {
+      "kind": "kem",
+      "operations": {
+        "keygen": {
+          "n": 1000,
+          "median": 119.0,
+          "mean": 124.5473,
+          "stdev": 21.929958864662872,
+          "p95": 151.8,
+          "min": 111.4,
+          "max": 446.2
+        },
+        "encaps": {
+          "n": 1000,
+          "median": 125.4,
+          "mean": 129.25539999999998,
+          "stdev": 13.662523756443953,
+          "p95": 150.8,
+          "min": 117.1,
+          "max": 283.8
+        },
+        "decaps": {
+          "n": 1000,
+          "median": 45.4,
+          "mean": 46.182,
+          "stdev": 2.212010169277933,
+          "p95": 48.7,
+          "min": 44.1,
+          "max": 76.7
+        }
+      },
+      "sizes": {
+        "publicKey": 1568,
+        "privateKey": 3168,
+        "ciphertext": 1568,
+        "sharedSecret": 32
+      },
+      "checks": {
+        "sharedSecretsMatched": 1100
+      }
+    }
+  },
+  "systemRandom": {
+    "bytes": 32,
+    "stats": {
+      "n": 1000,
+      "median": 81.4,
+      "mean": 84.6148,
+      "stdev": 9.510875759766696,
+      "p95": 97.2,
+      "min": 77.0,
+      "max": 244.6
+    }
+  }
+}
