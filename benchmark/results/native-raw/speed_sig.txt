@@ -1,0 +1,110 @@
+﻿Configuration info
+==================
+Target platform:  AMD64-Windows-10.0.26300
+Compiler:         gcc (15.2.0)
+Compile options:  [-fomit-frame-pointer;-fdata-sections;-ffunction-sections;-Wl,--gc-sections;-Wno-maybe-uninitialized;-Wbad-function-cast;-Wno-unknown-pragmas;-Wno-unused-parameter]
+OQS version:      0.16.0 (major: 0, minor: 16, patch: 0)
+OpenSSL enabled:  No
+AES:              NI
+SHA-2:            C
+SHA-3:            C
+OQS build flags:  BUILD_SHARED_LIBS OQS_DIST_BUILD OQS_LIBJADE_BUILD OQS_OPT_TARGET=generic CMAKE_BUILD_TYPE=Release 
+CPU exts active:  ADX AES AVX AVX2 BMI1 BMI2 PCLMULQDQ POPCNT SSE SSE2 SSE3
+Speed test
+==========
+Started at 2026-12-14 19:24:41
+Operation                            | Iterations | Total time (s) | Time (us): mean | pop. stdev | CPU cycles: mean          | pop. stdev
+------------------------------------ | ----------:| --------------:| ---------------:| ----------:| -------------------------:| ----------:
+ML-DSA-44                            |            |                |                 |            |                           |           
+keypair                              |      22666 |          3.000 |         132.357 |    363.744 |                      1323 |        198
+sign                                 |      12002 |          3.000 |         249.958 |    474.137 |                      2499 |       1019
+verify                               |      61584 |          3.000 |          48.714 |    238.664 |                       486 |         71
+Ended at 2026-12-14 19:24:50
+Configuration info
+==================
+Target platform:  AMD64-Windows-10.0.26300
+Compiler:         gcc (15.2.0)
+Compile options:  [-fomit-frame-pointer;-fdata-sections;-ffunction-sections;-Wl,--gc-sections;-Wno-maybe-uninitialized;-Wbad-function-cast;-Wno-unknown-pragmas;-Wno-unused-parameter]
+OQS version:      0.16.0 (major: 0, minor: 16, patch: 0)
+OpenSSL enabled:  No
+AES:              NI
+SHA-2:            C
+SHA-3:            C
+OQS build flags:  BUILD_SHARED_LIBS OQS_DIST_BUILD OQS_LIBJADE_BUILD OQS_OPT_TARGET=generic CMAKE_BUILD_TYPE=Release 
+CPU exts active:  ADX AES AVX AVX2 BMI1 BMI2 PCLMULQDQ POPCNT SSE SSE2 SSE3
+Speed test
+==========
+Started at 2026-12-14 19:24:50
+Operation                            | Iterations | Total time (s) | Time (us): mean | pop. stdev | CPU cycles: mean          | pop. stdev
+------------------------------------ | ----------:| --------------:| ---------------:| ----------:| -------------------------:| ----------:
+ML-DSA-65                            |            |                |                 |            |                           |           
+keypair                              |      17237 |          3.001 |         174.102 |    422.061 |                      1739 |        220
+sign                                 |       8428 |          3.000 |         355.956 |    549.856 |                      3558 |       1733
+verify                               |      38479 |          3.000 |          77.965 |    295.153 |                       779 |        113
+Ended at 2026-12-14 19:24:59
+Configuration info
+==================
+Target platform:  AMD64-Windows-10.0.26300
+Compiler:         gcc (15.2.0)
+Compile options:  [-fomit-frame-pointer;-fdata-sections;-ffunction-sections;-Wl,--gc-sections;-Wno-maybe-uninitialized;-Wbad-function-cast;-Wno-unknown-pragmas;-Wno-unused-parameter]
+OQS version:      0.16.0 (major: 0, minor: 16, patch: 0)
+OpenSSL enabled:  No
+AES:              NI
+SHA-2:            C
+SHA-3:            C
+OQS build flags:  BUILD_SHARED_LIBS OQS_DIST_BUILD OQS_LIBJADE_BUILD OQS_OPT_TARGET=generic CMAKE_BUILD_TYPE=Release 
+CPU exts active:  ADX AES AVX AVX2 BMI1 BMI2 PCLMULQDQ POPCNT SSE SSE2 SSE3
+Speed test
+==========
+Started at 2026-12-14 19:24:59
+Operation                            | Iterations | Total time (s) | Time (us): mean | pop. stdev | CPU cycles: mean          | pop. stdev
+------------------------------------ | ----------:| --------------:| ---------------:| ----------:| -------------------------:| ----------:
+ML-DSA-87                            |            |                |                 |            |                           |           
+keypair                              |      13937 |          3.000 |         215.254 |    452.544 |                      2151 |        280
+sign                                 |       7116 |          3.000 |         421.585 |    568.674 |                      4217 |       1704
+verify                               |      22762 |          3.000 |         131.799 |    366.090 |                      1317 |        130
+Ended at 2026-12-14 19:25:08
+Configuration info
+==================
+Target platform:  AMD64-Windows-10.0.26300
+Compiler:         gcc (15.2.0)
+Compile options:  [-fomit-frame-pointer;-fdata-sections;-ffunction-sections;-Wl,--gc-sections;-Wno-maybe-uninitialized;-Wbad-function-cast;-Wno-unknown-pragmas;-Wno-unused-parameter]
+OQS version:      0.16.0 (major: 0, minor: 16, patch: 0)
+OpenSSL enabled:  No
+AES:              NI
+SHA-2:            C
+SHA-3:            C
+OQS build flags:  BUILD_SHARED_LIBS OQS_DIST_BUILD OQS_LIBJADE_BUILD OQS_OPT_TARGET=generic CMAKE_BUILD_TYPE=Release 
+CPU exts active:  ADX AES AVX AVX2 BMI1 BMI2 PCLMULQDQ POPCNT SSE SSE2 SSE3
+Speed test
+==========
+Started at 2026-12-14 19:25:08
+Operation                            | Iterations | Total time (s) | Time (us): mean | pop. stdev | CPU cycles: mean          | pop. stdev
+------------------------------------ | ----------:| --------------:| ---------------:| ----------:| -------------------------:| ----------:
+Falcon-512                           |            |                |                 |            |                           |           
+keypair                              |        679 |          3.001 |        4419.735 |   1367.289 |                     44188 |      11895
+sign                                 |       9835 |          3.000 |         305.033 |    511.872 |                      3048 |        392
+verify                               |     125588 |          3.000 |          23.888 |    164.836 |                       238 |         34
+Ended at 2026-12-14 19:25:17
+Configuration info
+==================
+Target platform:  AMD64-Windows-10.0.26300
+Compiler:         gcc (15.2.0)
+Compile options:  [-fomit-frame-pointer;-fdata-sections;-ffunction-sections;-Wl,--gc-sections;-Wno-maybe-uninitialized;-Wbad-function-cast;-Wno-unknown-pragmas;-Wno-unused-parameter]
+OQS version:      0.16.0 (major: 0, minor: 16, patch: 0)
+OpenSSL enabled:  No
+AES:              NI
+SHA-2:            C
+SHA-3:            C
+OQS build flags:  BUILD_SHARED_LIBS OQS_DIST_BUILD OQS_LIBJADE_BUILD OQS_OPT_TARGET=generic CMAKE_BUILD_TYPE=Release 
+CPU exts active:  ADX AES AVX AVX2 BMI1 BMI2 PCLMULQDQ POPCNT SSE SSE2 SSE3
+Speed test
+==========
+Started at 2026-12-14 19:25:17
+Operation                            | Iterations | Total time (s) | Time (us): mean | pop. stdev | CPU cycles: mean          | pop. stdev
+------------------------------------ | ----------:| --------------:| ---------------:| ----------:| -------------------------:| ----------:
+Falcon-1024                          |            |                |                 |            |                           |           
+keypair                              |        238 |          3.009 |       12642.857 |   2958.141 |                    126430 |      28513
+sign                                 |       6980 |          3.000 |         429.799 |    564.799 |                      4297 |        380
+verify                               |      65047 |          3.000 |          46.120 |    225.431 |                       461 |         64
+Ended at 2026-12-14 19:25:26
