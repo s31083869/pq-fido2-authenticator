@@ -1483,6 +1483,10 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <div class="term"><dt>堆疊（stack）</dt><dd>函式執行時放區域變數與暫存陣列的記憶體。WASM 的堆疊放在線性記憶體裡、大小固定（Emscripten 預設 64 KB），用超過會寫到範圍外、破壞其他資料；本專案編譯時設為 1 MB。</dd></div>
       <div class="term"><dt>KAT（Known Answer Test）</dt><dd>用固定輸入和官方公布的預期輸出，驗證實作是否正確的測試。</dd></div>
       <div class="term"><dt>ES256</dt><dd>ECDSA 搭配 P-256 曲線與 SHA-256，WebAuthn 最常見的傳統演算法（COSE -7）。</dd></div>
+      <div class="term"><dt>KEM（金鑰封裝機制）</dt><dd>Key Encapsulation Mechanism：用對方的公鑰「封裝」出一把共享秘密與一段密文，持有私鑰的一方「解封裝」密文取回同一把秘密，之後雙方用這把秘密做對稱加密。和數位簽章不同，KEM 有密文、沒有簽章（Day 14 量測報告）。</dd></div>
+      <div class="term"><dt>ML-KEM</dt><dd>Module-Lattice-Based Key-Encapsulation Mechanism，NIST FIPS 203，由 CRYSTALS-Kyber 標準化而來；參數組 ML-KEM-512／768／1024 對應 NIST 安全等級 1／3／5。本專案的 WebAuthn 流程不使用它，只在 Day 14 量測報告中量測。</dd></div>
+      <div class="term"><dt>CRYSTALS-Kyber</dt><dd>ML-KEM 的前身（NIST 第三輪版本）。</dd></div>
+      <div class="term"><dt>封裝／解封裝（Encaps／Decaps）</dt><dd>KEM 的兩項運算：封裝用公鑰（ek）產生密文與共享秘密，解封裝用私鑰（dk）從密文取回共享秘密。Day 14 報告把需求中的「加密時間、解密時間」對應到這兩項（簽章演算法則對應到簽章、驗章）。</dd></div>
     </dl>
   </div>
 
@@ -1528,6 +1532,12 @@ footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
       <div class="term"><dt>Docker</dt><dd>把程式和它需要的工具打包在一起執行的工具，在每台電腦上的執行環境都一樣。本專案用它跑 RP、前端與測試，學弟妹的主機就不必自己編譯 liboqs（Day 12）。</dd></div>
       <div class="term"><dt>映像檔（image）／容器（container）</dt><dd>映像檔是打包好的執行環境（本專案由 <code>docker/Dockerfile</code> 建置，內含 Python、uv、bun、Node.js 與編譯好的 liboqs）；容器是用映像檔啟動的一個執行中的環境，它是 Linux，所以叫不到主機的 Windows Hello。</dd></div>
       <div class="term"><dt>Docker Compose</dt><dd>用一個設定檔（<code>docker-compose.yml</code>）描述多個容器、連接埠與資料夾掛載，一行 <code>docker compose up</code> 全部啟動。</dd></div>
+      <div class="term"><dt>效能量測（benchmark）</dt><dd>反覆執行同一運算並計時，用統計值描述速度。Day 14 在 <code>benchmark/</code> 量測 8 個演算法在 Python、WASM（Chrome）、原生 C 三個平台的時間，並產生 Word 報告。</dd></div>
+      <div class="term"><dt>中位數／p95</dt><dd>把 1000 次量測由小到大排序後，正中間的值是中位數（不受偶發的極端值影響）；第 950 個（nearest-rank）是 p95，表示 95% 的情況不超過這個時間。</dd></div>
+      <div class="term"><dt>AVX2</dt><dd>x86 CPU 的向量指令集，一次處理多筆資料，可大幅加速格密碼的運算。WASM 用不到；liboqs 在 Windows 上只對 Falcon 編入 AVX2 版本，ML-DSA、ML-KEM 的 AVX2 版本只在 Linux、macOS 編入（Day 14 發現）。</dd></div>
+      <div class="term"><dt>QueryPerformanceCounter（QPC）</dt><dd>Windows 的高精度計時器（本機為 10 MHz，0.1 µs）。liboqs 官方量測工具在 Windows 上的「CPU cycles」欄位其實是 QPC 計數，Day 14 把它換算成 µs。</dd></div>
+      <div class="term"><dt>跨來源隔離（cross-origin isolation）</dt><dd>網頁回應帶上 COOP／COEP 兩個標頭後進入的隔離狀態；Chrome 只在這個狀態下把 <code>performance.now()</code> 的精度提高到約 5 µs（否則約 100 µs）。Day 14 的 WASM 量測頁面由 <code>benchmark/wasm/serve.ts</code> 提供這兩個標頭。</dd></div>
+      <div class="term"><dt>效能核心／節能核心（P-core／E-core）</dt><dd>混合架構 CPU（例如本機的 i7-13620H）有兩種核心，節能核心較慢。作業系統可能在量測途中把程式移到節能核心，使同一運算的時間分成快、慢兩群；Day 14 第一次 WASM 量測出現這種分群（推測與此有關，未證實），重量後消失。</dd></div>
       <div class="term"><dt>連接埠對應（port mapping）</dt><dd>把主機的連接埠接到容器裡，例如 <code>127.0.0.1:3000:3000</code>。瀏覽器開的是主機的 <code>localhost:3000</code>，所以 WebAuthn 的 origin 仍是 <code>http://localhost:3000</code>；改成別的連接埠會讓 origin 檢查失敗。</dd></div>
       <div class="term"><dt>掛載（bind mount）／volume</dt><dd>bind mount 把主機的資料夾直接接進容器（本專案把整個 repo 接到 <code>/app</code>，改了程式不必重建映像檔）；volume 是 Docker 自己管理的儲存空間，本專案用它放容器專用的 <code>node_modules</code>。</dd></div>
       <div class="term"><dt>WSL2</dt><dd>Windows 內建的 Linux 子系統，Docker Desktop 在 Windows 上靠它執行 Linux 容器。</dd></div>
