@@ -9,10 +9,10 @@
   },
   "environment": {
     "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
-    "os": "Microsoft Windows 11 Home 10.0.26300",
+    "os": "Windows 11 Home（10.0.26300）",
     "language": "C（liboqs 官方量測工具，直接呼叫 liboqs）",
     "runtime": "原生執行檔（Windows x86-64）",
-    "library": "liboqs 0.16.0（commit 未知）",
+    "library": "liboqs 0.16.0（commit 5a1a854b）",
     "compiler": "gcc (15.2.0)；[-fomit-frame-pointer;-fdata-sections;-ffunction-sections;-Wl,--gc-sections;-Wno-maybe-uninitialized;-Wbad-function-cast;-Wno-unknown-pragmas;-Wno-unused-parameter]",
     "cpuExtensionsActive": "ADX AES AVX AVX2 BMI1 BMI2 PCLMULQDQ POPCNT SSE SSE2 SSE3",
     "targetPlatform": "AMD64-Windows-10.0.26300"

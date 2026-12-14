@@ -133,3 +133,26 @@ def test_build_converts_windows_qpc_ticks_to_microseconds():
     assert sign["qpcMeanUs"] == pytest.approx(250.1)
     assert sign["qpcStdevUs"] == pytest.approx(10.2)
     assert result["config"]["qpcFrequencyHz"] == 10_000_000
+
+
+def test_build_records_the_verified_liboqs_commit():
+    """審查發現 5：speed 工具輸出沒有 Git commit 行，報告原本顯示「commit 未知」；
+    build-and-run.ps1 已核對原始碼是 0.16.0 的 tag commit（5a1a854b…，Day 12 查證），要把它記進 library 欄。"""
+    full_sig = SPEED_SIG_SAMPLE + "".join(
+        _block(name, ["keypair", "sign", "verify"])
+        for name in ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87", "Falcon-1024"]
+    )
+    full_kem = SPEED_KEM_SAMPLE + "".join(
+        _block(name, ["keygen", "encaps", "decaps"])
+        for name in ["ML-KEM-512", "ML-KEM-1024"]
+    )
+    result = build_native_result(
+        full_sig,
+        full_kem,
+        "cpu",
+        "os",
+        3,
+        liboqs_commit="5a1a854b0dc9f2141bdc771c555ee60c37950183",
+    )
+    assert "commit 5a1a854b" in result["environment"]["library"]
+    assert "未知" not in result["environment"]["library"]

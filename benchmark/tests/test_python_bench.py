@@ -53,3 +53,27 @@ def test_bench_records_system_random_cost():
     assert rng["bytes"] == 32
     assert rng["stats"]["n"] == RUNS
     assert rng["stats"]["median"] > 0
+
+
+def test_windows_os_name_reports_windows_11_from_build_22000():
+    """審查發現 6：Windows 11 的登錄檔 ProductName 仍寫「Windows 10」，platform.platform() 也回報 Windows-10。
+    依 Microsoft 公布的版本號，組建號 22000 以上是 Windows 11，報告第 2 章三個平台要寫法一致。"""
+    from benchmark.python.bench import windows_os_name
+
+    assert (
+        windows_os_name("Windows 10 Home", "10.0.26300")
+        == "Windows 11 Home（10.0.26300）"
+    )
+    assert (
+        windows_os_name("Windows 10 Pro", "10.0.19045")
+        == "Windows 10 Pro（10.0.19045）"
+    )
+
+
+def test_avx2_note_is_windows_specific():
+    """審查發現 10：「只有 Falcon 編入 AVX2」是 liboqs 在 Windows 上的編譯結果
+    （.CMake/alg_support.cmake 只在 Linux、Darwin 編入 ML-DSA、ML-KEM 的 x86_64 實作），在 Linux 上不能這樣寫。"""
+    from benchmark.python.bench import avx2_note
+
+    assert "只有 Falcon" in avx2_note("Windows")
+    assert "只有 Falcon" not in avx2_note("Linux")

@@ -223,6 +223,43 @@ def _cpu_name() -> str:
     return platform.processor()
 
 
+def windows_os_name(product_name: str, version: str) -> str:
+    """把 Windows 登錄檔的產品名稱與版本號組成報告用的作業系統名稱，例如「Windows 11 Home（10.0.26300）」。
+
+    為什麼需要：Windows 11 的登錄檔 ProductName 仍寫「Windows 10 …」，platform.platform() 也回報 Windows-10；
+    依 Microsoft 公布的版本號，組建號（版本號第三段）22000 以上是 Windows 11。寫法與 WASM、原生 C 平台一致。
+    輸入：ProductName（例如 "Windows 10 Home"）、版本號（例如 "10.0.26300"）。輸出：報告用名稱。
+    """
+    build = int(version.split(".")[2])
+    if build >= 22000:
+        product_name = product_name.replace("Windows 10", "Windows 11", 1)
+    return f"{product_name}（{version}）"
+
+
+def _os_name() -> str:
+    """目前作業系統的名稱。Windows 讀登錄檔的產品名稱（含版本別，例如 Home）；其他系統用 platform.platform()。"""
+    if sys.platform == "win32":
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+        ) as key:
+            product = str(winreg.QueryValueEx(key, "ProductName")[0])
+        return windows_os_name(product, platform.version())
+    return platform.platform()
+
+
+def avx2_note(system: str) -> str:
+    """說明 liboqs 在這個作業系統上哪些演算法編入 AVX2 實作（報告第 2 章的編譯器欄）。
+
+    依據 liboqs 0.16.0 的 .CMake/alg_support.cmake：ML-DSA、ML-KEM 的 x86_64（AVX2）實作只在 Linux、Darwin 編入，
+    Falcon 的 AVX2 實作不限作業系統。輸入：platform.system() 的值。輸出：說明文字。
+    """
+    if system == "Windows":
+        return "Windows 上只有 Falcon 編入 AVX2 實作，ML-DSA、ML-KEM 為可攜式 C"
+    return "AVX2 實作依 liboqs 在此作業系統的編譯設定，於執行時依 CPU 選用"
+
+
 def _gcc_version() -> str:
     """主機上 gcc 的版本（原生 liboqs 用 MinGW gcc 編譯，見 scripts/setup-windows.ps1）；找不到時回傳說明文字。"""
     try:
@@ -241,11 +278,11 @@ def environment() -> dict[str, Any]:
     """
     return {
         "cpu": _cpu_name(),
-        "os": platform.platform(),
+        "os": _os_name(),
         "language": f"Python {platform.python_version()}（{platform.python_implementation()}）",
         "runtime": "liboqs-python 透過 ctypes 呼叫原生 liboqs 共享函式庫",
         "library": f"liboqs {oqs.oqs_version()}、liboqs-python {oqs.oqs_python_version()}",
-        "compiler": f"liboqs 由 {_gcc_version()} 編譯（Release、OQS_DIST_BUILD；Windows 上只有 Falcon 編入 AVX2 實作，ML-DSA、ML-KEM 為可攜式 C）",
+        "compiler": f"liboqs 由 {_gcc_version()} 編譯（Release、OQS_DIST_BUILD；{avx2_note(platform.system())}）",
     }
 
 

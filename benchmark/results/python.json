@@ -8,7 +8,7 @@
   },
   "environment": {
     "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
-    "os": "Windows-10-10.0.26300-SP0",
+    "os": "Windows 11 Home（10.0.26300）",
     "language": "Python 3.10.0（CPython）",
     "runtime": "liboqs-python 透過 ctypes 呼叫原生 liboqs 共享函式庫",
     "library": "liboqs 0.16.0、liboqs-python 0.16.0.2",

@@ -76,13 +76,14 @@ foreach ($Alg in $KemAlgs) {
 # 4. 轉成 JSON（CPU 與作業系統資訊由 Windows 提供，與 Python 平台的紀錄方式一致）
 $Cpu = (Get-CimInstance Win32_Processor).Name.Trim()
 $OsInfo = Get-CimInstance Win32_OperatingSystem
-$OsName = "$($OsInfo.Caption) $($OsInfo.Version)"
+# 與 Python、WASM 平台相同的寫法，例如「Windows 11 Home（10.0.26300）」（去掉 Caption 開頭的 Microsoft）
+$OsName = "$($OsInfo.Caption -replace '^Microsoft ', '')（$($OsInfo.Version)）"
 # QueryPerformanceCounter 的頻率：Windows 上工具的「CPU cycles」欄其實是 QPC 計數，要用它換算成 µs（決策 A4）
 $QpcFrequency = [System.Diagnostics.Stopwatch]::Frequency
 Push-Location $Root
 try {
     Invoke-Checked "產生 native.json" {
-        uv run python -m benchmark.native.parse_speed --sig $SigOut --kem $KemOut --cpu $Cpu --os $OsName --duration $Duration --qpc-frequency $QpcFrequency --out benchmark\results\native.json
+        uv run python -m benchmark.native.parse_speed --sig $SigOut --kem $KemOut --cpu $Cpu --os $OsName --duration $Duration --qpc-frequency $QpcFrequency --liboqs-commit $Commit --out benchmark\results\native.json
     }
 } finally {
     Pop-Location

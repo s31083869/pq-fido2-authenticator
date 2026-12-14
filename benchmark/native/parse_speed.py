@@ -82,11 +82,13 @@ def build_native_result(
     os_name: str,
     duration: int,
     qpc_frequency_hz: int | None = None,
+    liboqs_commit: str | None = None,
 ) -> dict[str, Any]:
     """合併兩個工具的輸出，產生 results/native.json 的內容。
 
     輸入：speed_sig 與 speed_kem 的輸出文字、CPU 型號、作業系統、每項操作的量測秒數，
-    以及 Windows 的 QueryPerformanceCounter 頻率（Hz；非 Windows 時為 None）。
+    以及 Windows 的 QueryPerformanceCounter 頻率（Hz；非 Windows 時為 None）、
+    build-and-run.ps1 已核對過的 liboqs commit（工具輸出沒有 commit 行，未提供時退回輸出中的值或「未知」）。
     輸出：dict，結構與 python.json 相近（platform、environment、algorithms），供報告使用。
     為什麼要 QPC 頻率（決策 A4）：在 Windows 上，工具的「Time (us)」欄以 GetSystemTime 計時，單次精度只有 1 ms，
     標準差沒有意義；「CPU cycles」欄則是 QueryPerformanceCounter 的計數（ds_benchmark.h 的 _bench_rdtsc），
@@ -118,6 +120,8 @@ def build_native_result(
                 stats["qpcStdevUs"] = stats["cyclesPopStdev"] / qpc_frequency_hz * 1e6
         results[alg["label"]] = {"kind": alg["kind"], "operations": operations}
     system = sig["system"]
+    # commit 只取前 8 碼，與 WASM 平台的寫法一致
+    commit = (liboqs_commit or system.get("Git commit", "未知"))[:8]
     return {
         "platform": "native",
         "measuredAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -132,7 +136,7 @@ def build_native_result(
             "os": os_name,
             "language": "C（liboqs 官方量測工具，直接呼叫 liboqs）",
             "runtime": "原生執行檔（Windows x86-64）",
-            "library": f"liboqs {version.split(' ')[0]}（commit {system.get('Git commit', '未知')}）",
+            "library": f"liboqs {version.split(' ')[0]}（commit {commit}）",
             "compiler": f"{system.get('Compiler', '未知')}；{system.get('Compile options', '')}",
             "cpuExtensionsActive": system.get("CPU exts active", ""),
             "targetPlatform": system.get("Target platform", ""),
@@ -153,6 +157,8 @@ def main() -> None:
     parser.add_argument("--duration", type=int, required=True)
     # Windows 的 QueryPerformanceCounter 頻率（[System.Diagnostics.Stopwatch]::Frequency）
     parser.add_argument("--qpc-frequency", type=int, default=None)
+    # build-and-run.ps1 核對過的 liboqs 原始碼 commit
+    parser.add_argument("--liboqs-commit", default=None)
     parser.add_argument(
         "--out", type=Path, default=Path("benchmark/results/native.json")
     )
@@ -164,6 +170,7 @@ def main() -> None:
         args.os_name,
         args.duration,
         args.qpc_frequency,
+        args.liboqs_commit,
     )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(

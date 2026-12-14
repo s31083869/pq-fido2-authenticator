@@ -86,12 +86,34 @@ def load_results(results_dir: Path) -> dict[str, dict[str, Any]]:
 
 
 def representative_us(platform: str, stats: dict[str, float]) -> float:
-    """每個平台在比較表與長條圖中的代表值。
+    """每個平台在比較表、長條圖與倍數計算中的代表值：三個平台都用平均。
 
-    Python 與 WASM 用中位數（不受偶發長尾影響）；原生 C 的官方工具沒有中位數（決策 A2），
-    用 QueryPerformanceCounter 換算的平均（決策 A4）。
+    為什麼用平均（Day 14 審查後使用者決定）：WASM 的計時器解析度約 5 µs，單次時間與中位數都被量化成 5 的倍數，
+    數十 µs 的運算誤差可達一至兩成；平均經 1000 次平均後受量化影響較小。原生 C 的官方工具本來就只有平均
+    （決策 A2，以 QueryPerformanceCounter 換算，決策 A4），三欄用同一種統計量才能直接比較。
+    輸入：平台鍵與該操作的統計 dict。輸出：µs。
     """
-    return stats["qpcMeanUs"] if platform == "native" else stats["median"]
+    return stats["qpcMeanUs"] if platform == "native" else stats["mean"]
+
+
+# 每項需要亂數的運算呼叫 OQS_randombytes 的次數（liboqs 0.16.0 原始碼，路徑相對於 liboqs 的 src/）：
+# ML-DSA 金鑰產生 sig/ml_dsa/mldsa-native_ml-dsa-*_ref/mldsa/src/sign.c:414、簽章 :982（各 1 次）；
+# ML-KEM 金鑰產生 kem/ml_kem/mlkem-native_ml-kem-*_ref/mlkem/src/kem.c:268、封裝 :354（各 1 次）；
+# Falcon 金鑰產生 sig/falcon/pqclean_falcon-*_avx2/pqclean.c:60（1 次）、簽章 :177 與 :192（nonce 與種子，2 次）。
+# 驗章與解封裝不取亂數。用途：第 7 章估算「扣除取亂數時間後」的運算時間（審查發現 2）。
+RNG_CALLS = {
+    ("ML-DSA", "keygen"): 1,
+    ("ML-DSA", "sign"): 1,
+    ("Falcon", "keygen"): 1,
+    ("Falcon", "sign"): 2,
+    ("ML-KEM", "keygen"): 1,
+    ("ML-KEM", "encaps"): 1,
+}
+
+
+def rng_calls(label: str, op: str) -> int:
+    """某演算法某操作取亂數的次數；label 例如 "ML-DSA-44"，族名為最後一個「-」之前的部分。"""
+    return RNG_CALLS.get((label.rsplit("-", 1)[0], op), 0)
 
 
 # ---------- Word 排版小工具 ----------
@@ -168,6 +190,28 @@ def _ratio_summary(
     return min(ratios), statistics.median(ratios), max(ratios)
 
 
+def _wasm_faster_text(results: dict[str, dict[str, Any]]) -> str:
+    """列出 WASM 平均比原生 C 平均快的運算，依演算法分組，例如「ML-DSA-44（金鑰產生、簽章）」。
+
+    為什麼由數據產生：審查發現原本手寫的清單漏列 ML-DSA；改由結果計算，重新量測後也不會過時。
+    """
+    parts = []
+    for alg in algorithms():
+        ops = [
+            OPERATION_NAMES[op].split("（")[0]
+            for op in OPERATIONS[alg["kind"]]
+            if representative_us(
+                "wasm", results["wasm"]["algorithms"][alg["label"]]["operations"][op]
+            )
+            < results["native"]["algorithms"][alg["label"]]["operations"][op][
+                "qpcMeanUs"
+            ]
+        ]
+        if ops:
+            parts.append(f"{alg['label']}（{'、'.join(ops)}）")
+    return "、".join(parts) if parts else "（無）"
+
+
 def chapter_summary(doc: Document, results: dict[str, dict[str, Any]]) -> None:
     """第 1 章：摘要與用語對應。"""
     doc.add_heading("1. 摘要與用語對應", level=1)
@@ -201,22 +245,23 @@ def chapter_summary(doc: Document, results: dict[str, dict[str, Any]]) -> None:
     py = _ratio_summary(results, "python")
     wasm_no_rng = _ratio_summary(results, "wasm", {"verify", "decaps"})
     rng_us = results["python"]["systemRandom"]["stats"]["median"]
-    doc.add_paragraph("主要結果：")
+    doc.add_paragraph("主要結果（三個平台都以平均比較，理由見第 5 章）：")
     _bullets(
         doc,
         [
             "大小：所有實測的金鑰、簽章與密文大小都與規格書一致（第 4 章）；"
             "Falcon 的簽章長度每次不同，第 4 章列出其分布。",
             f"Python（liboqs-python 呼叫原生 liboqs）的時間為原生 C 的 {py[0]:.2f}–{py[2]:.2f} 倍"
-            f"（中位數 {py[1]:.2f} 倍）；兩者使用同一份編譯好的 liboqs，差距來自 Python 呼叫 C 函式庫的額外開銷。"
-            "比值低於 1 的項目是因為 Python 取中位數、原生 C 取平均（平均會受偶發的長尾拉高），屬統計方式的差異。",
+            f"（中位數 {py[1]:.2f} 倍），兩者幾乎相同：Python 呼叫的就是同一份編譯好的 liboqs，"
+            "呼叫 C 函式庫的額外開銷相對於運算時間很小。兩個平台的量測方式不同（Python 逐次計時、原生 C 工具連續執行），"
+            "比值略低於 1 的項目屬於這類量測誤差。",
             f"WASM（Chrome）在不需要亂數的運算（驗章、解封裝）為原生 C 的 "
             f"{wasm_no_rng[0]:.2f}–{wasm_no_rng[2]:.2f} 倍（中位數 {wasm_no_rng[1]:.2f} 倍），兩者相當接近："
             "liboqs 在 Windows 上只對 Falcon 編入 AVX2 實作（ML-DSA、ML-KEM 的 AVX2 版本只在 Linux、macOS 編入），"
             "所以 ML-DSA、ML-KEM 的原生 C 與 WASM 執行的都是可攜式 C 程式碼；Falcon 則差距明顯（第 7 章）。",
             f"亂數成本：在這台電腦上，本專案的 liboqs（MinGW 編譯）每次取系統亂數約需 {fmt_us(rng_us)} µs。"
             "需要亂數的運算（金鑰產生、簽章、封裝）在 Python 與原生 C 都包含這段時間，"
-            "因此部分運算的 WASM 數據反而較快；說明見第 7 章。",
+            "因此部分運算的 WASM 數據反而較快；第 7 章說明原因，並列出扣除取亂數時間後的估算值。",
         ],
     )
 
@@ -230,13 +275,16 @@ def chapter_environment(doc: Document, results: dict[str, dict[str, Any]]) -> No
     env = {key: results[key]["environment"] for key, _ in PLATFORMS}
     cfg = {key: results[key]["config"] for key, _ in PLATFORMS}
     wasm_env = env["wasm"]
+    # 同一台電腦的 QueryPerformanceCounter 頻率，由原生 C 平台記錄（決策 A4）
+    qpc_hz = cfg["native"].get("qpcFrequencyHz")
     method = {
         "python": f"每項操作暖機 {cfg['python']['warmup']} 次、量測 {cfg['python']['runs']} 次，每次單獨計時",
         "wasm": f"每項操作暖機 {cfg['wasm']['warmup']} 次、量測 {cfg['wasm']['runs']} 次，每次單獨計時",
         "native": f"liboqs 官方工具，每項操作連續執行約 {cfg['native']['durationSecondsPerOperation']} 秒",
     }
     timer = {
-        "python": "time.perf_counter_ns（Windows QueryPerformanceCounter，0.1 µs）",
+        "python": "time.perf_counter_ns（Windows 上即 QueryPerformanceCounter"
+        + (f"，解析度 {1e6 / qpc_hz:.1f} µs）" if qpc_hz else "）"),
         "wasm": f"performance.now()，實測解析度約 {wasm_env.get('timerResolutionUs', 0):.1f} µs"
         f"（跨來源隔離：{'已啟用' if wasm_env.get('crossOriginIsolated') else '未啟用'}）",
         "native": "QueryPerformanceCounter（工具的 cycles 欄位，換算為 µs，見第 8 章）",
@@ -316,7 +364,9 @@ def chapter_sizes(doc: Document, results: dict[str, dict[str, Any]]) -> None:
     """第 4 章：金鑰、簽章與密文的實測大小（Python 與 WASM 兩個平台實際產生的 bytes 長度）。"""
     doc.add_heading("4. 金鑰、簽章與密文的實測大小", level=1)
     doc.add_paragraph(
-        "單位 bytes。實測值為程式實際產生的資料長度；原生 C 工具不輸出大小，故只列 Python 與 WASM。"
+        "單位 bytes。Python 的實測值為程式實際產生的資料長度；WASM 的金鑰、密文與共享秘密大小取自 liboqs "
+        "回報的長度（liboqs 的 C 介面以這些固定長度輸出），簽章長度為實際產生的長度。原生 C 工具不輸出大小，"
+        "故只列 Python 與 WASM。"
     )
     item_names = {
         "publicKey": "公鑰／ek",
@@ -385,8 +435,9 @@ def chapter_timing(doc: Document, results: dict[str, dict[str, Any]]) -> None:
     """第 5 章：時間數據。先列三平台比較表，再列各平台的完整統計。"""
     doc.add_heading("5. 時間數據", level=1)
     doc.add_paragraph(
-        "單位 µs（微秒，百萬分之一秒）。比較表中 Python 與 WASM 取中位數，原生 C 取平均"
-        "（官方工具不提供中位數，見第 8 章）。「加密時間」對應簽章或封裝，「解密時間」對應驗章或解封裝（見第 1 章）。"
+        "單位 µs（微秒，百萬分之一秒）。比較表三個平台都取平均：WASM 的計時器解析度約 5 µs，"
+        "中位數會被量化成 5 的倍數，平均受影響較小；原生 C 的官方工具也只提供平均（見第 8 章）。"
+        "各平台的中位數與 p95 列在 5.2–5.4 節。「加密時間」對應簽章或封裝，「解密時間」對應驗章或解封裝（見第 1 章）。"
     )
     doc.add_heading("5.1 三平台比較", level=2)
     rows = []
@@ -399,7 +450,7 @@ def chapter_timing(doc: Document, results: dict[str, dict[str, Any]]) -> None:
             rows.append(row)
     _table(
         doc,
-        ["演算法", "操作", "Python 中位數", "WASM 中位數", "原生 C 平均"],
+        ["演算法", "操作", "Python 平均", "WASM 平均", "原生 C 平均"],
         rows,
         [2.6, 3.6, 2.8, 2.8, 2.8],
     )
@@ -493,9 +544,7 @@ def _draw_chart(results: dict[str, dict[str, Any]], kind: str, path: Path) -> No
     ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _pos: f"{value:,.0f}"))
     ax.xaxis.set_minor_formatter(NullFormatter())
-    ax.set_xlabel(
-        "Time (µs, log scale): Python / WASM median, native C mean", fontsize=8
-    )
+    ax.set_xlabel("Time (µs, log scale, mean of each platform)", fontsize=8)
     ax.grid(axis="x", which="major", color="#dddddd", linewidth=0.6, zorder=0)
     for spine in ["top", "right"]:
         ax.spines[spine].set_visible(False)
@@ -538,36 +587,57 @@ def chapter_observations(doc: Document, results: dict[str, dict[str, Any]]) -> N
     def native(label: str, op: str) -> float:
         return results["native"]["algorithms"][label]["operations"][op]["qpcMeanUs"]
 
-    doc.add_paragraph("觀察（以原生 C 的平均為準）：")
+    rng = results["python"]["systemRandom"]
+    rng_us = rng["stats"]["median"]
+
+    def without_rng(label: str, op: str) -> float:
+        """原生 C 平均扣除取亂數時間的估算值（次數 × 單次取亂數中位數）。"""
+        return native(label, op) - rng_calls(label, op) * rng_us
+
+    doc.add_paragraph(
+        "觀察（以原生 C 的平均為準；括號內為扣除取亂數時間後的估算，估算方式見本章後段）："
+    )
     _bullets(
         doc,
         [
             f"Falcon-512 金鑰產生約 {fmt_us(native('Falcon-512', 'keygen'))} µs，為 ML-DSA-44 的 "
-            f"{native('Falcon-512', 'keygen') / native('ML-DSA-44', 'keygen'):.0f} 倍；"
+            f"{native('Falcon-512', 'keygen') / native('ML-DSA-44', 'keygen'):.0f} 倍"
+            f"（扣除取亂數後約 {without_rng('Falcon-512', 'keygen') / without_rng('ML-DSA-44', 'keygen'):.0f} 倍）；"
             "Falcon 的金鑰產生需要求解 NTRU 方程式（含浮點 FFT 運算），是它主要的成本。",
             f"驗章方面，Falcon-512 約 {fmt_us(native('Falcon-512', 'verify'))} µs、ML-DSA-44 約 "
             f"{fmt_us(native('ML-DSA-44', 'verify'))} µs；在 FIDO2 登入時由伺服器（RP）執行的就是驗章。",
-            f"ML-KEM-768 的封裝約 {fmt_us(native('ML-KEM-768', 'encaps'))} µs、解封裝約 "
-            f"{fmt_us(native('ML-KEM-768', 'decaps'))} µs。",
+            f"ML-KEM-768 的封裝約 {fmt_us(native('ML-KEM-768', 'encaps'))} µs"
+            f"（其中約 {fmt_us(rng_us)} µs 是取亂數，扣除後約 {fmt_us(without_rng('ML-KEM-768', 'encaps'))} µs）、"
+            f"解封裝約 {fmt_us(native('ML-KEM-768', 'decaps'))} µs（不取亂數）。",
         ],
     )
 
     def wasm_ratio(label: str, op: str) -> float:
-        wasm = results["wasm"]["algorithms"][label]["operations"][op]["median"]
+        wasm = representative_us(
+            "wasm", results["wasm"]["algorithms"][label]["operations"][op]
+        )
         return wasm / native(label, op)
+
+    def wasm_ratio_without_rng(label: str, op: str) -> float:
+        wasm = representative_us(
+            "wasm", results["wasm"]["algorithms"][label]["operations"][op]
+        )
+        return wasm / without_rng(label, op)
 
     doc.add_paragraph("WASM 的 Falcon 簽章特別慢：")
     _bullets(
         doc,
         [
             f"Falcon-512 簽章在 WASM 為原生 C 的 {wasm_ratio('Falcon-512', 'sign'):.1f} 倍、"
-            f"Falcon-1024 為 {wasm_ratio('Falcon-1024', 'sign'):.1f} 倍，差距遠大於其他運算。",
+            f"Falcon-1024 為 {wasm_ratio('Falcon-1024', 'sign'):.1f} 倍，差距遠大於其他運算。"
+            f"原生 C 的 Falcon 簽章每次取 2 次亂數（約 {fmt_us(2 * rng_us)} µs），WASM 不受此影響；"
+            f"扣除後估算，運算本身的差距約為 {wasm_ratio_without_rng('Falcon-512', 'sign'):.1f} 倍與 "
+            f"{wasm_ratio_without_rng('Falcon-1024', 'sign'):.1f} 倍。",
             "原因：Falcon 簽章大量使用浮點運算。liboqs 的可攜式 Falcon 實作（PQClean 的 clean 版本，fpr.h 中 "
             "typedef uint64_t fpr）以整數運算模擬浮點數，WASM 只能使用這個版本；原生 C 在支援 AVX2 的 CPU 上"
             "使用 AVX2 版本，直接以硬體浮點運算（fpr.h 中為 double）。",
         ],
     )
-    rng = results["python"]["systemRandom"]
     doc.add_paragraph("亂數成本對數據的影響：")
     _bullets(
         doc,
@@ -578,12 +648,48 @@ def chapter_observations(doc: Document, results: dict[str, dict[str, Any]]) -> N
             "（liboqs src/common/CMakeLists.txt 的 OQS_HAVE_BCRYPT）；本專案在 Windows 上以 MinGW 編譯，"
             "改走 CryptAcquireContext + CryptGenRandom 的舊路徑，每次呼叫都重新取得密碼服務提供者，成本明顯。"
             "Python 與原生 C 平台使用相同的編譯方式，都受影響。",
-            "受影響的運算：金鑰產生、簽章（ML-DSA 的隨機化簽章與 Falcon 的 nonce）、ML-KEM 封裝，"
-            "每次至少呼叫一次亂數；驗章與解封裝不需要亂數，不受影響。WASM 的亂數由瀏覽器的 "
-            "crypto.getRandomValues 提供，不受影響，因此 ML-KEM 的金鑰產生與封裝出現 WASM 比原生 C 快的情形。",
+            "受影響的運算：金鑰產生、簽章、ML-KEM 封裝；各運算取亂數的次數依 liboqs 原始碼列在下表"
+            "（Falcon 簽章取 nonce 與種子共 2 次，其餘 1 次）。驗章與解封裝不需要亂數，不受影響。",
+            "WASM 的亂數由瀏覽器的 crypto.getRandomValues 提供，不受影響，因此下列運算 WASM 的平均反而比原生 C 快："
+            + _wasm_faster_text(results)
+            + "。",
             "這是本專案目前在 Windows 上的實際效能；若改以 MSVC 編譯 liboqs，這些運算可望明顯變快"
             "（已列為後續待辦，本報告未量測）。",
         ],
+    )
+    doc.add_paragraph(
+        "下表估算扣除取亂數時間後的原生 C 運算時間：亂數時間 = 取亂數次數 × 單次取亂數的中位數"
+        f"（{fmt_us(rng_us)} µs）。單次取亂數的時間在 Python 平台量測，含少量 Python 呼叫 C 的額外開銷，"
+        "因此這是估算值，只用來說明亂數成本的比重，不是另一次量測。"
+    )
+    rows = []
+    for alg in algorithms():
+        for op in OPERATIONS[alg["kind"]]:
+            calls = rng_calls(alg["label"], op)
+            if not calls:
+                continue
+            rows.append(
+                [
+                    alg["label"],
+                    OPERATION_NAMES[op],
+                    fmt_us(native(alg["label"], op)),
+                    str(calls),
+                    fmt_us(calls * rng_us),
+                    fmt_us(without_rng(alg["label"], op)),
+                ]
+            )
+    _table(
+        doc,
+        [
+            "演算法",
+            "操作",
+            "原生 C 平均",
+            "取亂數次數",
+            "亂數時間（估算）",
+            "扣除亂數後（估算）",
+        ],
+        rows,
+        [2.4, 3.4, 2.2, 2.0, 2.6, 2.8],
     )
     doc.add_paragraph("限制：")
     _bullets(
@@ -595,8 +701,9 @@ def chapter_observations(doc: Document, results: dict[str, dict[str, Any]]) -> N
             "但平台之間的相對關係可作參考。",
             "liboqs 的 ML-DSA、ML-KEM AVX2 實作只在 Linux、macOS 編入（liboqs .CMake/alg_support.cmake）；"
             "在 Linux 上量測時，這兩個演算法的原生 C 與 Python 數據預期會更快，本報告的 Windows 數據未反映這一點。",
-            "WASM 版本未啟用 WASM SIMD，也無法使用 AVX2；瀏覽器的計時器精度較低（第 2 章列出實測解析度），"
-            "數十 µs 以下的單次量測誤差較大，但 1000 次的中位數與平均仍具代表性。",
+            "WASM 版本未啟用 WASM SIMD，也無法使用 AVX2。瀏覽器的計時器解析度較低（第 2 章列出實測值），"
+            "WASM 的單次時間、中位數與 p95 都被量化成解析度的倍數，數十 µs 的運算誤差可達一至兩成；"
+            "比較表與倍數因此改用平均，平均受量化影響較小，但仍不如另兩個平台精確。",
             "原生 C 使用 liboqs 官方工具：簽章訊息為 50 bytes（另兩個平台為 32 bytes，對時間影響很小）；"
             "工具以固定時間反覆執行，沒有中位數與 p95。",
             "Python 平台的時間包含 Python 呼叫 C 函式庫（ctypes）的額外開銷，反映的是實際應用程式中的使用成本。",
@@ -609,16 +716,18 @@ def chapter_appendix(doc: Document, results: dict[str, dict[str, Any]]) -> None:
     """第 8 章：附錄，量測方法與重現步驟。"""
     doc.add_heading("8. 附錄：量測方法與重現步驟", level=1)
     qpc = results["native"]["config"].get("qpcFrequencyHz")
+    py_cfg = results["python"]["config"]
+    seconds = results["native"]["config"]["durationSecondsPerOperation"]
     _bullets(
         doc,
         [
-            "Python 與 WASM：每項操作先暖機 100 次（不計入），再量測 1000 次，每次單獨計時。"
+            f"Python 與 WASM：每項操作先暖機 {py_cfg['warmup']:,} 次（不計入），再量測 {py_cfg['runs']:,} 次，每次單獨計時。"
             "金鑰產生每次產生新的金鑰；簽章每次簽一則新的 32 bytes 隨機訊息；驗章逐一驗證這些簽章；"
             "封裝每次對同一把 ek 封裝；解封裝逐一解開這些密文。",
             "正確性檢查：每個被計時的簽章都必須驗章成功，每次解封裝取回的共享秘密都必須等於封裝時的共享秘密，"
             "否則程式中止，確保計時的是正確的運算。",
             "統計定義：中位數；平均；樣本標準差（除以 n−1）；p95 採 nearest-rank（排序後第 ⌈0.95·n⌉ 個）。",
-            "原生 C：liboqs 0.16.0 的 tests/speed_sig 與 tests/speed_kem，每項操作執行約 3 秒。在 Windows 上，"
+            f"原生 C：liboqs 0.16.0 的 tests/speed_sig 與 tests/speed_kem，每項操作執行約 {seconds} 秒。在 Windows 上，"
             "工具的「Time (us)」欄以 GetSystemTime 計時（精度 1 ms），而「CPU cycles」欄實為 QueryPerformanceCounter 的計數；"
             f"本報告以計數 ÷ 頻率（{qpc:,} Hz）換算 µs。"
             if qpc
