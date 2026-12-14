@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 import platform
@@ -182,6 +183,29 @@ def measure_kem(alg: dict[str, Any], warmup: int, runs: int) -> dict[str, Any]:
     }
 
 
+def measure_system_random(warmup: int, runs: int, nbytes: int = 32) -> dict[str, Any]:
+    """量測 liboqs 單次取系統亂數（OQS_randombytes）的時間（決策 A5）。
+
+    為什麼：liboqs 只有用 MSVC 編譯時才走 BCryptGenRandom（src/common/CMakeLists.txt 的 OQS_HAVE_BCRYPT）；
+    本專案的 liboqs 用 MinGW 編譯，會走 CryptAcquireContext + CryptGenRandom，每次呼叫都重新取得 context，
+    成本明顯。需要亂數的運算（金鑰產生、ML-DSA 簽章、ML-KEM 封裝）都包含這段時間，報告第 7 章引用這裡的實測值。
+    輸入：暖機次數、量測次數、每次取的 bytes 數（預設 32，與 ML-DSA 簽章的 rnd 長度相同）。
+    輸出：{"bytes": 每次 bytes 數, "stats": 統計值}。
+    """
+    lib = oqs.oqs.native()
+    lib.OQS_randombytes.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    lib.OQS_randombytes.restype = None
+    buffer = ctypes.create_string_buffer(nbytes)
+    samples: list[float] = []
+    for i in range(warmup + runs):
+        start = time.perf_counter_ns()
+        lib.OQS_randombytes(buffer, nbytes)
+        elapsed = _elapsed_us(start)
+        if i >= warmup:
+            samples.append(elapsed)
+    return {"bytes": nbytes, "stats": summarize(samples)}
+
+
 def _cpu_name() -> str:
     """取得 CPU 型號名稱。Windows 讀登錄檔、Linux 讀 /proc/cpuinfo；都失敗時退回 platform.processor()。"""
     if sys.platform == "win32":
@@ -228,7 +252,8 @@ def environment() -> dict[str, Any]:
 def run_benchmark(warmup: int, runs: int) -> dict[str, Any]:
     """依 algorithms.json 的順序量測全部 8 個演算法。
 
-    輸入：暖機次數與量測次數。輸出：可直接寫成 results/python.json 的 dict。
+    輸入：暖機次數與量測次數。
+    輸出：可直接寫成 results/python.json 的 dict；另含 systemRandom（單次取系統亂數的時間，決策 A5）。
     """
     results: dict[str, Any] = {}
     for alg in algorithms():
@@ -240,6 +265,7 @@ def run_benchmark(warmup: int, runs: int) -> dict[str, Any]:
         "config": {"warmup": warmup, "runs": runs, "messageBytes": MESSAGE_BYTES},
         "environment": environment(),
         "algorithms": results,
+        "systemRandom": measure_system_random(warmup, runs),
     }
 
 

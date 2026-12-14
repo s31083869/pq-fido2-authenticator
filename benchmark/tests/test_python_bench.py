@@ -40,3 +40,16 @@ def test_bench_times_real_operations_for_all_algorithms():
                 assert lengths["min"] == lengths["max"] == alg["sizes"]["signature"]
         else:
             assert entry["checks"] == {"sharedSecretsMatched": WARMUP + RUNS}
+
+
+def test_bench_records_system_random_cost():
+    """T3 追加（決策 A5）：另外量測 liboqs 單次取系統亂數（OQS_randombytes，32 bytes）的時間。
+
+    依據：liboqs src/common/rand/rand.c 與 src/common/CMakeLists.txt：只有 MSVC 編譯才定義 OQS_HAVE_BCRYPT，
+    MinGW 編譯會走 CryptAcquireContext + CryptGenRandom 的舊路徑；報告第 7 章要用實測值說明它對時間的影響。
+    """
+    result = run_benchmark(warmup=WARMUP, runs=RUNS)
+    rng = result["systemRandom"]
+    assert rng["bytes"] == 32
+    assert rng["stats"]["n"] == RUNS
+    assert rng["stats"]["median"] > 0
