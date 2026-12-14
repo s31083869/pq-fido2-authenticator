@@ -1,0 +1,94 @@
+{
+  "description": "Day 14 量測報告的規格值表：8 個演算法的參數、安全等級與大小（bytes），是報告第 3 章與測試 T1、T2、T5 預期值的唯一來源。數值抄自規格書，不是程式輸出（CLAUDE.md「避免球員兼裁判」）。kind 為 sig（數位簽章）或 kem（金鑰封裝）。Falcon 的 signatureBytes 是不補滿（compressed）格式的上限，實際長度每次不同；padded 版固定長度另列在 falconPadded。",
+  "algorithms": [
+    {
+      "label": "ML-DSA-44",
+      "kind": "sig",
+      "family": "ML-DSA（Dilithium）",
+      "oqsName": "ML-DSA-44",
+      "nistLevel": 2,
+      "params": [["q", "8380417"], ["d", "13"], ["(k, l)", "(4, 4)"], ["η", "2"], ["τ", "39"], ["γ1", "2^17"], ["γ2", "(q−1)/88"], ["β", "78"], ["ω", "80"]],
+      "sizes": {"publicKey": 1312, "privateKey": 2560, "signature": 2420},
+      "signatureLengthFixed": true,
+      "source": "FIPS 204 Table 1、Table 2"
+    },
+    {
+      "label": "ML-DSA-65",
+      "kind": "sig",
+      "family": "ML-DSA（Dilithium）",
+      "oqsName": "ML-DSA-65",
+      "nistLevel": 3,
+      "params": [["q", "8380417"], ["d", "13"], ["(k, l)", "(6, 5)"], ["η", "4"], ["τ", "49"], ["γ1", "2^19"], ["γ2", "(q−1)/32"], ["β", "196"], ["ω", "55"]],
+      "sizes": {"publicKey": 1952, "privateKey": 4032, "signature": 3309},
+      "signatureLengthFixed": true,
+      "source": "FIPS 204 Table 1、Table 2"
+    },
+    {
+      "label": "ML-DSA-87",
+      "kind": "sig",
+      "family": "ML-DSA（Dilithium）",
+      "oqsName": "ML-DSA-87",
+      "nistLevel": 5,
+      "params": [["q", "8380417"], ["d", "13"], ["(k, l)", "(8, 7)"], ["η", "2"], ["τ", "60"], ["γ1", "2^19"], ["γ2", "(q−1)/32"], ["β", "120"], ["ω", "75"]],
+      "sizes": {"publicKey": 2592, "privateKey": 4896, "signature": 4627},
+      "signatureLengthFixed": true,
+      "source": "FIPS 204 Table 1、Table 2"
+    },
+    {
+      "label": "Falcon-512",
+      "kind": "sig",
+      "family": "Falcon（FN-DSA，FIPS 206 尚未公布）",
+      "oqsName": "Falcon-512",
+      "nistLevel": 1,
+      "params": [["n", "512"], ["q", "12289"]],
+      "sizes": {"publicKey": 897, "privateKey": 1281, "signature": 752},
+      "signatureLengthFixed": false,
+      "source": "Falcon Round 3 規格 v1.2 第 3.11 節（公鑰、私鑰）；參考實作 falcon.h 的 FALCON_SIG_COMPRESSED_MAXSIZE（簽章上限）；liboqs docs/algorithms/sig/falcon.yml"
+    },
+    {
+      "label": "Falcon-1024",
+      "kind": "sig",
+      "family": "Falcon（FN-DSA，FIPS 206 尚未公布）",
+      "oqsName": "Falcon-1024",
+      "nistLevel": 5,
+      "params": [["n", "1024"], ["q", "12289"]],
+      "sizes": {"publicKey": 1793, "privateKey": 2305, "signature": 1462},
+      "signatureLengthFixed": false,
+      "source": "Falcon Round 3 規格 v1.2 第 3.11 節（公鑰、私鑰）；參考實作 falcon.h 的 FALCON_SIG_COMPRESSED_MAXSIZE（簽章上限）；liboqs docs/algorithms/sig/falcon.yml"
+    },
+    {
+      "label": "ML-KEM-512",
+      "kind": "kem",
+      "family": "ML-KEM（Kyber）",
+      "oqsName": "ML-KEM-512",
+      "nistLevel": 1,
+      "params": [["n", "256"], ["q", "3329"], ["k", "2"], ["η1", "3"], ["η2", "2"], ["du", "10"], ["dv", "4"]],
+      "sizes": {"publicKey": 800, "privateKey": 1632, "ciphertext": 768, "sharedSecret": 32},
+      "source": "FIPS 203 Table 2、Table 3"
+    },
+    {
+      "label": "ML-KEM-768",
+      "kind": "kem",
+      "family": "ML-KEM（Kyber）",
+      "oqsName": "ML-KEM-768",
+      "nistLevel": 3,
+      "params": [["n", "256"], ["q", "3329"], ["k", "3"], ["η1", "2"], ["η2", "2"], ["du", "10"], ["dv", "4"]],
+      "sizes": {"publicKey": 1184, "privateKey": 2400, "ciphertext": 1088, "sharedSecret": 32},
+      "source": "FIPS 203 Table 2、Table 3"
+    },
+    {
+      "label": "ML-KEM-1024",
+      "kind": "kem",
+      "family": "ML-KEM（Kyber）",
+      "oqsName": "ML-KEM-1024",
+      "nistLevel": 5,
+      "params": [["n", "256"], ["q", "3329"], ["k", "4"], ["η1", "2"], ["η2", "2"], ["du", "11"], ["dv", "5"]],
+      "sizes": {"publicKey": 1568, "privateKey": 3168, "ciphertext": 1568, "sharedSecret": 32},
+      "source": "FIPS 203 Table 2、Table 3"
+    }
+  ],
+  "falconPadded": [
+    {"label": "Falcon-padded-512", "oqsName": "Falcon-padded-512", "signatureBytes": 666, "source": "Falcon Round 3 規格 v1.2 Table 3.3；liboqs docs/algorithms/sig/falcon.yml"},
+    {"label": "Falcon-padded-1024", "oqsName": "Falcon-padded-1024", "signatureBytes": 1280, "source": "Falcon Round 3 規格 v1.2 Table 3.3；liboqs docs/algorithms/sig/falcon.yml"}
+  ]
+}
