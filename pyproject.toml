@@ -46,3 +46,8 @@ testpaths = ["authenticator/tests", "rp_server/tests", "shared/tests", "tests/in
 [tool.uv]
 # uv sync 預設同時安裝 dev 與 bench 兩個群組
 default-groups = ["dev", "bench"]
+
+[tool.ruff]
+# benchmark/.build 是 Day 14 下載的 liboqs 原始碼與編譯產物（已列入 .gitignore）。
+# liboqs-src 本身是另一個 git repo，ruff 不會套用本專案的 .gitignore，所以要明確排除，避免檢查第三方程式碼。
+extend-exclude = ["benchmark/.build"]

@@ -33,3 +33,7 @@ frontend/build/
 drizzle/node_modules/
 drizzle/dist/
 drizzle/out/
+
+# Day 14 量測：liboqs 0.16.0 原始碼與編譯產物（benchmark/.build）、產生的 Word 文件與圖片（benchmark/report/output）不進 git
+benchmark/.build/
+benchmark/report/output/
