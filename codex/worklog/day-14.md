@@ -4,7 +4,7 @@
 |---|---|
 | 日期 | 2026-12-14 |
 | 分支 | `day-14`（從 `origin/main` 6d81a06 開出） |
-| 狀態 | 開工：測試案例已核准，實作中 |
+| 狀態 | 完工：T1–T9 全部通過，獨立審查已處理，待開 PR |
 
 ---
 
@@ -148,7 +148,10 @@ ML-DSA 與 Falcon 的大小也與共用演算法表 `shared/pq-algorithms.json` 
 
 ### 待辦清單（中途發現、今天不處理）
 
-（目前沒有）
+1. **以 MSVC 重新編譯 Windows 的 liboqs 再量一次**：MinGW 編譯不走 `BCryptGenRandom`（`OQS_HAVE_BCRYPT` 只對 MSVC 定義），每次取亂數約 81 µs；報告第 7 章寫明「已列為後續待辦」。這會改到 `scripts/setup-windows.ps1`，影響專案本身的 Windows 環境，要先問使用者。
+2. **在 Linux 上量一次原生 C 與 Python**：liboqs 的 ML-DSA、ML-KEM AVX2 實作只在 Linux、macOS 編入，Windows 數據沒有反映（報告第 7 章限制）。
+3. **`benchmark/wasm/*.ts` 沒有型別檢查**：Extension 的 `bun run typecheck` 不涵蓋 `benchmark/`，CI 只跑 `bun test benchmark`，`page.ts`、`serve.ts` 的型別錯誤不會被發現（審查發現 9）。
+4. **FIPS 206 公布後重量 Falcon（FN-DSA）**：格式可能改變，報告數據需要更新。
 
 ### 對齊紀錄
 
@@ -170,3 +173,157 @@ ML-DSA 與 Falcon 的大小也與共用演算法表 `shared/pq-algorithms.json` 
 | A3 | 修改 `CLAUDE.md` 必跑清單 | 同意：ruff 路徑加 `benchmark`，新增 `bun test benchmark`；CI 與 `docker/check.sh` 一併更新 |
 
 **測試案例 T1–T9：使用者 12/14 核准。**
+
+---
+
+## 完工
+
+### 實作中追加的決定（12/14 使用者同意）
+
+| 編號 | 問題 | 決定 |
+|---|---|---|
+| A4 | 原生 C 工具在 Windows 上的「Time (us)」以 `GetSystemTime` 計時（精度 1 ms），標準差沒有意義 | 改用「CPU cycles」欄：它在 `_WIN32` 下其實是 QueryPerformanceCounter 計數（`tests/ds_benchmark.h`），除以頻率（10 MHz）換算 µs，存成 `qpcMeanUs`、`qpcStdevUs`；原始欄位保留供核對 |
+| A5 | Python 與原生 C 的 KeyGen、Sign、Encaps 比 WASM 慢，原因是 liboqs 每次取系統亂數約 81 µs | 照實呈現並說明：另外量 `OQS_randombytes` 單次時間（Python 平台 1000 次），報告第 7 章解釋原因 |
+| A6 | 第一次 WASM 量測數據分成快慢兩群（見「偏離與說明」3） | 重量 WASM 再比較；第二次數據一致，採用第二次 |
+| A7（審查後） | WASM 計時器解析度 5 µs，中位數被量化 | 比較表、長條圖與倍數三個平台都改用平均；完整統計表仍列中位數與 p95 |
+| A8（審查後） | `bench` 依賴群組列為 uv 預設群組（CI、Docker 與每個人都會安裝） | 同意列為預設，讓 CI 與 check 容器能跑 T9 |
+| A9（審查後） | 報告第 2 章「接上電源、最佳效能、關閉其他程式」是否屬實 | 使用者確認三個平台量測時都成立 |
+
+### 修改清單
+
+| 檔案:行號 | 改了什麼 | 目的 | commit |
+|---|---|---|---|
+| `pyproject.toml:24-29, 43-53` | 新增 `bench` 依賴群組（python-docx、matplotlib）並列為預設群組；`testpaths` 加 `benchmark/tests`；ruff 排除 `benchmark/.build` | A1、A8；守則：新測試資料夾同步加入；ruff 不掃 liboqs 原始碼 | 4896374、105a9af、a133a0b |
+| `uv.lock` | 鎖定 bench 群組的套件（只新增，沒有升級既有依賴） | A1 | 4896374 |
+| `.gitignore:36-39` | 排除 `benchmark/.build/`、`benchmark/report/output/` | Q15：編譯產物與 Word 文件不進 git | 4896374 |
+| `.dockerignore:18-19` | 排除 `benchmark/.build` | liboqs 原始碼不送進 Docker 建置 | efc4e50 |
+| `benchmark/algorithms.json:1-94`、`benchmark/spec.py:16-31` | 8 個演算法的規格值（參數、安全等級、大小、出處）與 Falcon padded 大小；讀取函式 | 參數表與測試預期值的唯一來源 | 105a9af |
+| `benchmark/python/stats.py:14-38` | `summarize`：中位數、平均、樣本標準差（n−1）、p95（nearest-rank）、最小、最大 | 架構背景 5 的統計定義 | 4896374 |
+| `benchmark/python/bench.py:44-185` | `measure_signature`、`measure_kem`：只計時 liboqs 呼叫，每個簽章都驗章、每次解封裝都比對共享秘密，失敗即中止；記錄實測大小與 Falcon 簽章長度分布 | 平台 ①；T3 | d14c259 |
+| `benchmark/python/bench.py:186-208` | `measure_system_random`：以 ctypes 呼叫 `OQS_randombytes` 量單次取亂數時間 | A5 | 4ab69b2 |
+| `benchmark/python/bench.py:209-288` | 環境資訊；`windows_os_name`（組建號 ≥ 22000 寫 Windows 11）、`avx2_note`（AVX2 說明只在 Windows 寫「只有 Falcon」） | 報告第 2 章；審查發現 6、10 | d14c259、37b3d0f、03dc135 |
+| `benchmark/python/bench.py:289-329` | `run_benchmark` 與命令列 | 輸出 `results/python.json` | d14c259 |
+| `benchmark/native/build-and-run.ps1:1-90` | 下載 liboqs 0.16.0 並核對 tag commit、以與 `setup-windows.ps1` 相同參數編譯 `speed_sig`／`speed_kem`、每項操作跑 3 秒、傳入 QPC 頻率與已核對的 commit；作業系統名稱與另兩個平台同寫法 | 平台 ③；A4；審查發現 5 | a133a0b、355b6bc、03dc135 |
+| `benchmark/native/parse_speed.py:35-77` | `parse_speed_output`：解析工具輸出（多段 Configuration、BOM、keypair→keygen） | T7 | a133a0b |
+| `benchmark/native/parse_speed.py:78-147` | `build_native_result`：檢查版本 0.16.0 與 8×3 齊全、QPC 換算 µs、記錄已核對的 commit | T7、A4、審查發現 5 | a133a0b、355b6bc、03dc135 |
+| `benchmark/wasm/bench_bridge.c:1-104`、`build-bench-wasm.sh:1-57` | 量測用 WASM 的 C 匯出函式與建置腳本（只編 8 個演算法，Emscripten 5.0.7 -O3，STANDALONE_WASM） | 平台 ②；不碰 Extension 的 `pq_bridge.wasm` | 4e5dd6a |
+| `benchmark/wasm/bench.wasm` | 編好的量測用 WASM（288,152 bytes） | 平台 ② | 4e5dd6a |
+| `benchmark/wasm/bench-core.ts:51-415` | `summarize`（與 Python 同定義）、`WasmBench`、`measureSignature`、`measureKem`（只計時 WASM 呼叫，含正確性檢查）、`runAll`、`timerResolutionMs` | 平台 ② | 4e5dd6a |
+| `benchmark/wasm/serve.ts:1-73`、`page.ts:1-89`、`index.html:1-22` | 本機伺服器（COOP／COEP 讓 Chrome 啟用跨來源隔離，計時解析度 5 µs）、量測頁面、結果 POST 回伺服器寫檔 | 平台 ②（Q13 偏離見下） | 3c35844 |
+| `benchmark/wasm/wasm-vectors.ts:1-68` | 輸出 WASM 產生的簽章與密文，供 T6 交給 Python 驗證 | T6 | 4e5dd6a |
+| `benchmark/report/make_report.py:75-120` | 時間格式；代表值三平台都用平均；`RNG_CALLS`（每項運算取亂數次數，附 liboqs 原始碼行號） | A7；審查發現 2 | 0d39ded、03dc135 |
+| `benchmark/report/make_report.py:170-307` | 倍數摘要、`_wasm_faster_text`（由數據列出 WASM 較快的運算）、第 1、2 章 | Q17；審查發現 2、8 | 0d39ded、37b3d0f、03dc135 |
+| `benchmark/report/make_report.py:308-582` | 第 3–6 章：參數表、實測大小、時間表、長條圖（對數刻度、dataviz 色盤） | Q17；審查發現 7 | 0d39ded、03dc135 |
+| `benchmark/report/make_report.py:583-714` | 第 7 章：觀察（含扣除亂數估算）、WASM 的 Falcon 為何特別慢（浮點模擬）、亂數成本說明與估算表、限制（AVX2 只在 Linux／macOS 編入 ML-DSA、ML-KEM 等） | A5；審查發現 2、3 | 0d39ded、37b3d0f、03dc135 |
+| `benchmark/report/make_report.py:715-799` | 第 8 章附錄（暖機、次數、秒數改由設定讀取）與 `build_report` | Q17；審查發現 8 | 0d39ded、03dc135 |
+| `benchmark/results/*.json`、`native-raw/*.txt` | 三個平台的正式量測結果與原生工具原始輸出 | 報告數據來源 | 70e99cd、03dc135（只改描述欄位，見偏離 5） |
+| `benchmark/tests/*.py`、`benchmark/wasm/bench.test.ts` | T1–T9 與審查後補強的測試（見下方測試結果） | TDD | 各 commit |
+| `benchmark/README.md:1-47` | 資料夾說明、重現步驟、解讀數據前要知道的事 | B1 | 5ada495 |
+| `CLAUDE.md:3, 86-91` | 必跑清單的 ruff 路徑加 `benchmark`、新增 `bun test benchmark`；註記修改日期 | A3 | efc4e50 |
+| `.github/workflows/ci.yml:46-47, 57, 60, 95-99` | ruff 路徑加 `benchmark`；Python 工作的 bun 註解補上 T6；Extension 工作新增 `bun test benchmark` | A3（Python 工作原本就安裝 bun，T6 可在 CI 執行） | efc4e50 |
+| `docker/check.sh:16-17, 28-30` | 同 CLAUDE.md 的兩處修改 | A3 | efc4e50 |
+| `codex/PROTOCOL-GUIDE.html:1486-1489, 1535-1540` | 名詞表新增 KEM、ML-KEM、CRYSTALS-Kyber、封裝／解封裝、效能量測、中位數／p95、AVX2、QPC、跨來源隔離、P-core／E-core | 守則：新術語進名詞表 | 5ada495 |
+| `codex/FN-DSA-PLAN.md:171-178` | Day 14 項目 | B14 | 726d978、完工紀錄 |
+
+### 紅燈紀錄（實作前）
+
+| 測試 | 紅燈結果 |
+|---|---|
+| T4 `test_stats.py` | `ModuleNotFoundError: benchmark.python.stats` |
+| T1、T2 `test_spec_sizes.py` | 實作前即通過（防護測試，見「關於紅燈」），以破壞檢查證明有效 |
+| T3 `test_python_bench.py` | `ModuleNotFoundError: benchmark.python.bench` |
+| T7 `test_native_parse.py` | `ModuleNotFoundError: benchmark.native.parse_speed` |
+| T7 追加（A4，QPC 換算） | 1 failed（`qpcMeanUs` 不存在） |
+| A5（取亂數時間） | 1 failed（`measure_system_random` 不存在） |
+| T6 `test_wasm_cross_check.py` | 8 errors（`wasm-vectors.ts` 不存在） |
+| T8 `test_results_complete.py` | 6 failed（結果檔不存在） |
+| T9 `test_report.py` | `ModuleNotFoundError: benchmark.report.make_report` |
+| 審查補強：比較表逐格比對、亂數估算表 | 2 failed（找不到「Python 平均」表頭與估算表） |
+| 審查補強：作業系統名稱、AVX2 說明 | 2 failed（`windows_os_name`、`avx2_note` 不存在） |
+| 審查補強：原生 C 記錄已核對的 commit | 1 failed（`build_native_result` 沒有 `liboqs_commit` 參數） |
+
+T5 沒有紅燈紀錄，見「偏離與說明」1。
+
+### 破壞檢查
+
+| 測試 | 故意改壞 | 結果 |
+|---|---|---|
+| T4 | 標準差改用 `pstdev`（除以 n） | 失敗 → 改回通過 |
+| T1 | `algorithms.json` 的 ML-KEM-768 密文改成 1087 | 失敗 → 改回通過 |
+| T2 | Falcon-padded-512 大小改成 667 | 失敗 → 改回通過 |
+| T3 | 驗章改用反轉後的公鑰 | `RuntimeError` → 改回通過 |
+| T5 | `bench_bridge.c` 的驗章永遠回傳 0，重新連結 WASM | 5 個簽章測試失敗 → 還原 `bench.wasm` 後通過 |
+| T9 | 時間格式改成整數（`{:,.0f}`） | 失敗 → 改回通過 |
+| T9 補強 | 比較表的 Python、WASM 兩欄對調 | 逐格比對測試失敗；**原本的抽樣測試仍通過**，證實審查發現 1 → 改回通過 |
+| T9 補強 | Falcon 簽章取亂數次數改成 1 | 估算表測試失敗 → 改回通過 |
+
+### 測試結果（最後一次必跑清單，commit 03dc135 前）
+
+- `uv run pytest`：197 passed（其中 `benchmark/tests` 43 個）
+- `uv run ruff check`／`ruff format --check`（含 `benchmark`）：通過
+- `extension`：bun test 80 pass、typecheck 通過
+- `frontend`：bun test 16 pass、eslint、tsc 通過
+- `bun test tests/kat`：2 pass
+- `bun test benchmark`：10 pass
+
+### 正式量測
+
+| 平台 | 量測時間（UTC） | 備註 |
+|---|---|---|
+| ① Python | 2026-12-14T11:22:07Z | Python 3.10.0、liboqs 0.16.0、liboqs-python 0.16.0.2；單次取亂數中位數 81.4 µs |
+| ② WASM | 2026-12-14T11:16:33Z | Chrome 158.0.8127.108，跨來源隔離啟用，計時解析度 5 µs（第二次量測） |
+| ③ 原生 C | 2026-12-14T11:25:55Z | 每項操作 3 秒；QPC 換算平均與工具平均每列一致（交叉核對通過） |
+
+量測條件：接上電源、最佳效能、關閉其他程式（使用者確認，A9）。
+
+主要結果（平均，µs）：
+
+| 項目 | Python | WASM | 原生 C |
+|---|---|---|---|
+| ML-DSA-44 KeyGen | 135.7 | 51.9 | 132.3 |
+| Falcon-512 Sign | 297.6 | 2,653.6 | 304.8 |
+| Falcon-512 Verify | 27.5 | 34.4 | 23.8 |
+| ML-KEM-768 Encaps | 115.9 | 30.9 | 112.9 |
+| ML-KEM-768 Decaps | 33.7 | 36.4 | 33.9 |
+
+- Python ÷ 原生 C：0.95–1.15 倍（中位數 1.03）。
+- WASM ÷ 原生 C（驗章、解封裝）：1.01–1.63 倍（中位數 1.07）。
+- WASM 的 Falcon 簽章為原生 C 的 8.7／13.4 倍；扣除原生 C 兩次取亂數後估算約 18.7／21.6 倍。
+
+Word 文件：`benchmark/report/output/後量子演算法參數與效能量測報告.docx`（不進 git，Q15），由使用者交給老師。
+
+### 偏離與說明
+
+1. **T5 的 TDD 順序**：`bench-core.ts` 與 `bench.wasm` 在 T5 測試之前寫好，所以沒有紅燈紀錄。補救：以破壞檢查（驗章永遠成功的 WASM）證明 T5 會抓到錯誤。
+2. **修正過一個未 push 的 commit**：105a9af 是在 ruff format 檢查失敗時建立的（檢查與 commit 用 `;` 串接，檢查失敗沒有擋下 commit）。當時已執行 ruff format 並 amend（尚未 push，不違反「不改寫已 push 的歷史」）。之後改用 `gate.sh` 包裝：必跑清單全部通過才印出 GATE-OK，再 commit。
+3. **第一次 WASM 量測作廢**：數據分成快慢兩群（例如 Falcon-512 簽章最小 3,460 µs、中位數 9,055 µs；驗章 30／120 µs），推測與混合架構 CPU 的節能核心排程有關（未證實）。使用者決定重量（A6），第二次數據一致（Falcon-512 簽章最小 2,560 µs、中位數 2,635 µs）。第一次數據沒有進 git。
+4. **Q13 的實作方式**：原定「結果下載成 JSON」，改成頁面把結果 POST 給本機的 `serve.ts`，由它寫入 `results/wasm.json` 並補上 CPU 與作業系統。理由：省去手動搬檔，也能記錄瀏覽器拿不到的 CPU 型號。
+5. **結果檔的描述欄位修改過**：下列描述欄位在正式量測後改正，量測數據沒有動，也沒有重量：
+   - `python.json` 的 `compiler`：原本的 AVX2 說明有誤，見第 6 點。
+   - `python.json` 的 `os`：`Windows-10-…` 改成 `Windows 11 Home（10.0.26300）`。
+   - `native.json` 的 `library`：「commit 未知」改成 5a1a854b。
+   - `native.json` 的 `os`：統一寫法。
+
+   程式也一併修正，重新量測時會直接寫出正確的值。
+6. **架構背景 2 的 AVX2 說明有誤**：開工時寫「`OQS_DIST_BUILD`，執行時依 CPU 選用 AVX2 實作」，實際上 liboqs 0.16.0 的 `.CMake/alg_support.cmake` 只在 Linux、Darwin 編入 ML-DSA、ML-KEM 的 x86_64 實作。這台 MinGW 編譯的 `oqsconfig.h` 也只定義了 Falcon 的 AVX2 實作。因此在 Windows 上，ML-DSA 與 ML-KEM 的原生 C 跟 WASM 一樣跑可攜式 C。對齊紀錄中「WASM 沒有 AVX2，所以較慢」只對 Falcon 成立；報告已照實寫明。開工段落保留原文，不改寫。
+7. **原生 C 的簽章訊息為 50 bytes**：官方工具寫死 50 bytes，另兩個平台是 32 bytes。報告第 7 章已說明。
+
+### 獨立審查（子代理，未參與實作）
+
+審查範圍：對照核准的 T1–T9 與決策，檢查 `origin/main...day-14` 的 diff。審查者用 FIPS 203、FIPS 204、Falcon v1.2 的公式自行重算 `algorithms.json` 的全部大小，結果全部正確。也在 liboqs 原始碼確認了 AVX2 範圍、MinGW 的亂數路徑與 QPC 計時三項事實。統計定義、計時範圍、正確性檢查、`parse_speed`、CI 在 Linux 上可否通過，都沒有問題。
+
+| 發現 | 嚴重度 | 處理 |
+|---|---|---|
+| 1. T9 只檢查數字「出現在某格」，抓不到錯欄錯列 | 中 | 新增逐格比對測試（5.1–5.4 全部儲存格）。原核准的抽樣測試保留不動 |
+| 2. 比較數字含亂數成本，卻沒有就地說明；手寫的「WASM 較快」清單漏列 ML-DSA | 中 | 新增亂數估算表（次數依 liboqs 原始碼）；觀察與 Falcon 倍數加上扣除亂數後的估算；清單改由數據產生 |
+| 3. WASM 中位數被 5 µs 量化，「中位數仍具代表性」是過度宣稱 | 中 | 使用者決定三平台都改用平均（A7），並修正限制的寫法 |
+| 4. 報告說「已列為後續待辦」，但待辦清單是空的 | 低 | 已補進待辦清單 |
+| 5. 原生 C 顯示「commit 未知」 | 低 | 由 `build-and-run.ps1` 傳入已核對的 commit（有測試） |
+| 6. 作業系統寫法不一致 | 低 | `windows_os_name`（有測試），原生 C 也統一寫法 |
+| 7. 第 4 章「實測值為實際產生的長度」不完全適用於 WASM | 低 | 改寫措辭 |
+| 8. 量測條件與次數寫死 | 低 | 次數、秒數、計時解析度改由設定產生；量測條件由使用者確認（A9） |
+| 9. `benchmark/wasm/*.ts` 沒有型別檢查 | 低 | 列入待辦 3 |
+| 10. AVX2 說明寫死成 Windows 版本 | 低 | `avx2_note` 依作業系統產生（有測試） |
+| 11. 流程提醒（完工段落、Q13 偏離、預設群組） | — | 本段落、偏離 4、A8 |
+
+審查結論：T1–T8 都忠實實作。T9 的數字比對原本偏弱，補強後已改為逐格比對。

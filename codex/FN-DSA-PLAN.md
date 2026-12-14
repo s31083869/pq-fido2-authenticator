@@ -169,10 +169,10 @@
 - [ ] 確認 `main` 上是最終版本，整理成果與報告素材（1.5h）（PR 合併後由使用者確認；交接文件 `codex/docs/FALCON_INTEGRATION_HANDOVER.md` 已整理現況）
 
 ### Day 14｜新增（12/14）：國防部需求，後量子演算法參數與效能量測報告（詳見 `codex/worklog/day-14.md`）
-- [ ] 8 個演算法（ML-DSA-44/65/87、Falcon-512/1024、ML-KEM-512/768/1024）的規格值表與實測大小
-- [ ] 三個平台的時間量測：Python（liboqs-python）、WASM（Chrome）、原生 C（liboqs `speed_sig`／`speed_kem`）
-- [ ] 產生 Word 文件（程式語言、執行平台、數據），交給老師
-- [ ] 量測程式放在 `benchmark/`，可依 `benchmark/README.md` 重現
+- [x] 8 個演算法（ML-DSA-44/65/87、Falcon-512/1024、ML-KEM-512/768/1024）的規格值表與實測大小
+- [x] 三個平台的時間量測：Python（liboqs-python）、WASM（Chrome）、原生 C（liboqs `speed_sig`／`speed_kem`）
+- [x] 產生 Word 文件（程式語言、執行平台、數據），交給老師
+- [x] 量測程式放在 `benchmark/`，可依 `benchmark/README.md` 重現
 
 **完成標準**：Word 文件的數字全部來自 `benchmark/results/` 的量測結果，大小與規格值一致。
 
