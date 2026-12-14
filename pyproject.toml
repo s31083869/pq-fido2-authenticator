@@ -21,6 +21,12 @@ dependencies = [
 ]
 
 [dependency-groups]
+# bench：Day 14 國防部量測報告用（benchmark/），產生 Word 文件（python-docx）與長條圖（matplotlib）。
+# 使用者 12/14 同意新增（day-14.md 決策 A1）。列入 default-groups，讓 CI 與 check 容器也能跑 benchmark/tests 的 T9。
+bench = [
+    "matplotlib>=3.10.9",
+    "python-docx>=1.2.0",
+]
 dev = [
     # tests/kat 的 NIST CTR-DRBG 需要 AES-256（Day 10 T1）；版本對應 uv.lock 既有的 46.0.3，不升級
     "cryptography>=46.0.3",
@@ -34,4 +40,9 @@ dev = [
 # extension/emsdk 裡第三方套件的範例程式並執行它們（曾因此在根目錄產生多餘檔案）。
 # tests/integration 是跨元件（authenticator ↔ RP）的整合測試（Day 5 起）。
 # tests/kat 是官方 KAT 測試：WASM 版用 bun（bun test tests/kat，Day 7 起），native liboqs 版用 pytest（Day 10 起）。
-testpaths = ["authenticator/tests", "rp_server/tests", "shared/tests", "tests/integration", "tests/kat"]
+# benchmark/tests 是 Day 14 量測程式的測試（規格值、統計、跨實作互通、報告內容）。
+testpaths = ["authenticator/tests", "rp_server/tests", "shared/tests", "tests/integration", "tests/kat", "benchmark/tests"]
+
+[tool.uv]
+# uv sync 預設同時安裝 dev 與 bench 兩個群組
+default-groups = ["dev", "bench"]
